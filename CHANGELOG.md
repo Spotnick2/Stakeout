@@ -26,9 +26,10 @@
 
 - Shift+right-click on a quest button no longer targets and marks the mob (it ran the left-click's macro).
   Right-click and left-click are unchanged.
-- **A button targets a corpse when no live mob of its name is in reach**, so you can tell "they're dead"
-  from "wrong place". It's never marked. With a live one in reach it still targets that one. Settings, Target
-  frame, **Skip dead mobs** brings back the old way: with only corpses in reach, no target.
+- **A mob button no longer clears a corpse it targets.** The game picks the unit; with a live one in reach it
+  picks that one, and with only corpses around it can pick a corpse, which now stays your target (never
+  marked), so you can tell "they're dead" from "wrong place". Settings, Target frame, **Skip dead mobs** clears
+  a corpse again, as before.
 
 ## v2.7.0 - 2026-11-25
 
