@@ -106,7 +106,8 @@ Blizzard's Forever client doesn't allow some of what Stakeout did on TBC:
 ## Notes
 
 - Stakeout never moves, shows or hides its frame or its buttons during combat: those changes wait for the fight
-  to end. Only your target's outline and a newly seen NPC's portrait update mid-fight.
+  to end. Only your target's outline, a quest button's alert mark, the distance on the buttons and a newly seen
+  NPC's portrait update mid-fight.
 - It's designed for your own list, not a built-in rare database.
 - Quest targets are off by default and don't alert on their own. Without Questie, they cover only mobs named in
   unfinished kill objectives. With Questie, a mob that drops a quest item gets a button once you see it, and the
