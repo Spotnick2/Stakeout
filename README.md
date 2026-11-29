@@ -14,8 +14,8 @@ specific NPC shows up. The target button was inspired by RestedXP's targeting sy
 - Watch a list of NPCs by exact name
 - Detects them on **nameplates**, as your **target**, or under your **mouse**
 - A small frame with one button per NPC found: **left-click** targets it and puts your raid marker on it,
-  **right-click** only targets it. With only corpses of that name in reach, it targets one (never marked), so you
-  know you're in the right place; **Skip dead mobs** in the settings leaves no target instead
+  **right-click** only targets it. If the game picks a corpse of that name (only when no live one is in reach),
+  it stays your target, never marked; **Skip dead mobs** in the settings clears it instead
 - Two layouts for that frame: **icons**, or a **list** of rows with each NPC's portrait, its whole name and its
   quest progress ("3/10", "turn in"), in one or two columns (a very long name ends in "...", its tooltip has it
   all). Your current target's button has a gold outline
@@ -75,8 +75,8 @@ NPC names must match exactly, spaces included (`/stakeout add Captain Flat Tusk`
 - **Alerts:** taskbar flash, sound on/off, and which sound (it previews when you pick it).
 - **Raid marking:** left-click a button to target the NPC and put your marker on it (clicking again keeps the
   mark); right-click only targets. Turn the mark off, or pick the marker.
-- **Target frame:** lock the position (Alt+drag still moves it), Skip dead mobs (off: a click with only corpses
-  in reach targets one), and **Customize buttons…**.
+- **Target frame:** lock the position (Alt+drag still moves it), Skip dead mobs (on: a corpse the
+  click lands on is cleared; off, the default: it stays your target), and **Customize buttons…**.
 - **Customize buttons…** opens a panel beside the settings, with a preview of the buttons (sample ones, your own
   portrait standing in for an NPC's face) that changes as you choose:
   - the layout: *Icons* (the default), *List* (a row per NPC: portrait, whole name, quest progress) or *List, two
@@ -106,7 +106,8 @@ Blizzard's Forever client doesn't allow some of what Stakeout did on TBC:
 ## Notes
 
 - Stakeout never moves, shows or hides its frame or its buttons during combat: those changes wait for the fight
-  to end. Only your target's outline and a newly seen NPC's portrait update mid-fight.
+  to end. Only your target's outline, a quest button's alert mark, the distance on the buttons and a newly seen
+  NPC's portrait update mid-fight.
 - It's designed for your own list, not a built-in rare database.
 - Quest targets are off by default and don't alert on their own. Without Questie, they cover only mobs named in
   unfinished kill objectives. With Questie, a mob that drops a quest item gets a button once you see it, and the

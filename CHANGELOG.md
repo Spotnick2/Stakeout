@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.8.0 - 2026-11-28
 
 ### Added
 
@@ -14,7 +14,7 @@
 - A quest button's tooltip says "Shift+right-click: alert when one appears", or that it's on.
 - Nine more alert sounds, from NodeRadar: Minimap Ping, Sonar Ping, Radar Ping, and six of its own (Sonar, Radar
   Blip, Deep Sea Sonar, Bell Chime, Notification, HUD Ping).
-- **Customize buttons…** (#98), in the settings: a panel beside them with a live preview of the buttons. The
+- **Customize buttons…**, in the settings: a panel beside them with a live preview of the buttons. The
   layout, the button icon and the scale moved there, and you choose what the buttons and their tooltips show:
   - on the buttons: Portraits (off: always the icon), Names and Progress in the lists, Labels under icons, and
     **Distance**, new: the approximate distance on the button while its NPC is in sight (off by default);
@@ -26,9 +26,10 @@
 
 - Shift+right-click on a quest button no longer targets and marks the mob (it ran the left-click's macro).
   Right-click and left-click are unchanged.
-- **A button targets a corpse when no live mob of its name is in reach** (#95), so you can tell "they're dead"
-  from "wrong place". It's never marked. With a live one in reach it still targets that one. Settings, Target
-  frame, **Skip dead mobs** brings back the old way: with only corpses in reach, no target.
+- **A mob button no longer clears a corpse it targets.** The game picks the unit; with a live one in reach it
+  picks that one, and with only corpses around it can pick a corpse, which now stays your target (never
+  marked), so you can tell "they're dead" from "wrong place". Settings, Target frame, **Skip dead mobs** clears
+  a corpse again, as before.
 
 ## v2.7.0 - 2026-11-25
 
