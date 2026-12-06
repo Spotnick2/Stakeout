@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Stakeout no longer saves the client build in its settings (#85). Only development copies used it, for a login
+  note that's gone too.
+
 ### Fixed
 
 - Watch-list names match whatever their capitals (#86): `diseased wolf` finds a Diseased Wolf, and its button
