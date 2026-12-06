@@ -1,5 +1,6 @@
 # WowTestKit for these tests: the commit, and the client build to test against.
-# build: Stakeout.lua's MEASURED_ON_BUILD (70959), the build it was last measured on.
+# build: the kit data the tests run against. It moves at an Interface bump, or when verifying a name
+# a build's diff changed needs that build's data (#85); not at every client build.
 sha=dbdca815b4c1cb32d90483c4b291e8df0fe7fac6
 build=70959
 api=2

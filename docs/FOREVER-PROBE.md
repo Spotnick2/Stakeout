@@ -4,8 +4,9 @@ Measured behaviour on the live client, for the port (#4) and the macro fallback 
 findings also go into `C:\Projects\WoW\References\Docs\PORTING-TBC-TO-FOREVER.md`.
 
 Build under test: **1.60.1.70450** (first measured on 1.60.1.69977, re-tested in game on 70338, and Stakeout's own
-buttons re-checked on 70450 by `/fp steps so core`, §12). On any later build (`GetBuildInfo()`), regenerate the API dump and
-re-measure before trusting anything here.
+buttons re-checked on 70450 by `/fp steps so core`, §12). A later build with the same Interface is a diff: only a
+name it removed or changed is re-checked. An **Interface bump** (`GetBuildInfo()`'s 4th value) re-measures before
+anything here is trusted (AGENTS.md, #85).
 
 **Sections 1-11 are settled.** The session-1 probe that measured them (`/soprobe`) was removed (#2 closed) and lives
 on in git history at `462e6c5`. Its folder name is now taken by the ForeverProbe module below, so to re-run those trials,
@@ -362,8 +363,7 @@ idle:                      QUEST_LOG_UPDATE also fires with nothing changed (3 t
 right-click: did it mark?                          YES
 kill: UNIT_DIED "Creature-...-3125-..." (in combat); did the button go away?  YES
 ```
-**Stakeout 2.1.x works unchanged on 70450**: targeting, marking and `UNIT_DIED` clearing. `MEASURED_ON_BUILD` moves to
-70450.
+**Stakeout 2.1.x works unchanged on 70450**: targeting, marking and `UNIT_DIED` clearing.
 
 #### `mulgore`, first run (2026-10-17, 1.60.1.70450, another account, run #150): Thunder Bluff, not Mulgore
 ```

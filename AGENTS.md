@@ -12,7 +12,7 @@ Repository-specific additions:
 
 - Post every pull-request review and follow-up review on the PR, then link the posted review in the
   final response.
-- Match `MEASURED_ON_BUILD` in `Stakeout.lua` to
+- The API reference is the highest build of
   `C:/Projects/WoW/References/Forever/api/forever-api-<version>.<build>.md`. Runtime measurements live in
   `docs/FOREVER-PROBE.md`; addon-agnostic Forever findings live in
   `C:/Projects/WoW/References/Docs/PORTING-TBC-TO-FOREVER.md`.
@@ -112,19 +112,18 @@ re-levelled or resized afterwards. Keep it that way: the frame is protected once
 
 ## What the Client Allows (measured, build 1.60.1.70450)
 
-Details and raw captures are in `docs/FOREVER-PROBE.md`. Don't re-derive these. Still current on **70959**
-(`MEASURED_ON_BUILD`, #75): the API diffs from 70450 touch nothing Stakeout uses. 70790 (#65) was also confirmed by use
-(the owner played on it since it went live); 70959 rests on the diff, and neither was re-probed. If the build changes, run
-`/fp steps so core` (`Tools/StakeoutProbe`) to re-check the buttons, and restore the old probe from history (see that
-file) for anything deeper.
+Details and raw captures are in `docs/FOREVER-PROBE.md`. Don't re-derive these. Each finding keeps the build it
+was measured on. The API diffs from 70450 to 70959 touched nothing Stakeout uses (#75); 70790 (#65) was also
+confirmed by use.
 
-When the client build changes, a **development copy** (version `dev` from `Tools/deploy.ps1`, or the raw
-`@project-version@` of an unpackaged checkout) prints one note at the first login on the new build:
-`Client build changed: <last seen> -> <now> (measured on <MEASURED_ON_BUILD>)`. It is latched per build in
-`StakeoutDB.lastBuild` (SavedVariables load again since 70009), and every copy records the build. **A release
-never shows it**: telling players a working release was tested on an older build gains nothing, and what flags an
-addon out of date is the TOC's `## Interface:`. The note says once that the API may have moved; it does not nag,
-so act on it then. Bump `MEASURED_ON_BUILD` after re-measuring.
+**A new client build (#85, the root `CLAUDE.md` rule):**
+- **The same Interface** (`GetBuildInfo()`'s 4th value): the dump is diffed centrally, and this repo gets an issue
+  only if it uses a name the diff removed or changed. Verify that name; nothing else is re-measured or bumped.
+- **An Interface bump:** the full check. Run `/fp steps so core` (`Tools/StakeoutProbe`) to re-check the buttons,
+  and restore the old probe from history (see `docs/FOREVER-PROBE.md`) for anything deeper.
+
+The addon records and announces no build: no login note, nothing in SavedVariables (`StakeoutDB.lastBuild`, from
+before #85, is cleared at load). The client already flags an out-of-date `## Interface:`.
 
 - **No proximity scanning.** `TargetUnit(name, true)` raises `ADDON_ACTION_FORBIDDEN` (`"UNKNOWN()"`) on
   *every* call, for names that don't exist too, so it can't detect anything. RXPGuides disables it on Forever
@@ -141,8 +140,10 @@ so act on it then. Bump `MEASURED_ON_BUILD` after re-measuring.
   buttons never have the line.
 - **No combat log.** Registering `COMBAT_LOG_EVENT_UNFILTERED` is forbidden (returns `false` and raises a
   forbidden action), and there is no reader. Deaths come from the **`UNIT_DIED`** event (payload: GUID).
-- **SavedVariables are written but never read back**, per-character included. Every session starts from
-  defaults, the watch list too. Test persistence only with a **full client exit**, never `/reload`, and never by reading the SV file.
+- **SavedVariables load back since 70009** (PORTING-TBC-TO-FOREVER.md; on earlier builds they were written but
+  never read, per-character included). `svLoadCheck` still checks it at every login, and the settings notice says
+  so if a load ever fails; the macro backup keeps the list. Test persistence only with a **full client exit**,
+  never `/reload`, and never by reading the SV file.
 - **`PlaySoundFile` refuses built-in game-file paths.** Use SoundKit IDs or FileDataIDs; paths into other
   addons' folders (DBM-Core) still work.
 - **Plates appear at about 40 yd**, whatever `nameplateMaxDistance` says (its default is 45; 100 changed nothing:
@@ -173,7 +174,9 @@ so act on it then. Bump `MEASURED_ON_BUILD` after re-measuring.
   `PLAYER_REGEN_ENABLED`.
 - Buttons register **both** mouse edges (`RegisterForClicks("AnyUp", "AnyDown")`). The client's secure
   handler acts on exactly one of them (`ActionButtonUseKeyDown`). Never set `typerelease`, because that double-fires.
-- No `SecureHandler*`, `_onstate-*` or state drivers: secure snippets are broken on this client.
+- Secure snippets (`SecureHandler*`, `_onstate-*`, state drivers) were broken on early builds and work since
+  70425, in combat too (PORTING-TBC-TO-FOREVER.md, "Secure click-casting works"). Stakeout uses none; a design
+  that needs one may, after checking it on the current build.
 - **Layouts (#88).** Icons, List and List, two columns are the same secure buttons, placed and dressed
   differently. `ApplyAttributes` writes attributes only when the layout's `Signature` changes;
   `PlaceButtons`/`DressButton` set sizes, anchors and regions, and run on a new signature, a new layout or rows

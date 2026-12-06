@@ -12,12 +12,6 @@ local Theme = ns.theme
 Stakeout = Stakeout or {}
 local Stakeout = Stakeout
 
--- The client build the rules in AGENTS.md were measured on. A development copy
--- says once, at the first login on each new client build, that the build moved
--- on from the last one it saw (from this, when it has seen none). A release
--- keeps quiet (IsDevelopmentCopy).
-local MEASURED_ON_BUILD = "70959"
-
 -- Cached API
 local fmt              = string.format
 local tinsert, tremove = table.insert, table.remove
@@ -39,11 +33,11 @@ local issecretvalue    = issecretvalue
 -------------------------------------------------------------------------------
 -- Settings
 --
--- SavedVariables are written but never read back on this client (per
--- character included), so every session starts from these defaults. Every
--- write to StakeoutDB goes through the functions in the owner region below,
--- so Blizzard's fix, or a migration, lands in one place. tests/test_settings
--- fails on a write anywhere else.
+-- SavedVariables load back since build 70009 (PORTING-TBC-TO-FOREVER.md; on
+-- earlier builds they were written but never read). A setting missing from the
+-- file starts from these defaults. Every write to StakeoutDB goes through the
+-- functions in the owner region below, so a migration lands in one place.
+-- tests/test_settings fails on a write anywhere else.
 -------------------------------------------------------------------------------
 local defaults = {
     npcList          = {},      -- { "Mob Name One", "Mob Name Two", ... }
@@ -88,6 +82,9 @@ local function EnsureDefaults()
     -- The "raise the nameplate range" option is gone: plates stop at about
     -- 40 yd on this client whatever it was set to (FOREVER-PROBE.md §7).
     StakeoutDB.maxNameplateDist = nil
+    -- The build a development copy last saw, for a login note that's gone
+    -- (#85: a new build is a diff, made centrally; no addon records one).
+    StakeoutDB.lastBuild = nil
     for k, v in pairs(defaults) do
         if StakeoutDB[k] == nil then
             -- Tables are copied: the default must not be the live list.
@@ -1676,15 +1673,16 @@ local RefreshNPCList   -- defined with the config GUI
 -------------------------------------------------------------------------------
 -- The watch list in character macros
 --
--- SavedVariables never load back on this client, but character macros survive
--- a restart (#2). Once the player turns this on (/stakeout macro on, or the
--- config checkbox), every change to the list is written into character macros
--- named "Stakeout List", "Stakeout List 2", ... and read back at login. Each
--- body is the marker line, then one `/stakeout add` line, so clicking one
--- works too: macro lines starting with "#" are ignored when it runs.
+-- A backup of the list: SavedVariables didn't load back before build 70009,
+-- but character macros survive a restart (#2). Once the player turns this on
+-- (/stakeout macro on, or the config checkbox), every change to the list is
+-- written into character macros named "Stakeout List", "Stakeout List 2", ...
+-- and read back at login. Each body is the marker line, then one
+-- `/stakeout add` line, so clicking one works too: macro lines starting with
+-- "#" are ignored when it runs.
 --
--- Whether the macro exists IS the setting: it is the only state that survives
--- a restart, so turning this off deletes the macros.
+-- Whether the macro exists IS the setting: it survives even a restart whose
+-- settings fail to load, so turning this off deletes the macros.
 --
 -- Ownership is the MACRO_MARK first line, never the name or a `/stakeout add`
 -- body: players are told to paste export lines into macros of their own, and
@@ -2682,28 +2680,7 @@ local function OnMacrosKnown()
     ApplyPendingMacroOn()
 end
 
--- The build note is for whoever has to re-measure, not for players: a release
--- that still runs on a newer client gains nothing from being told it was tested
--- on an older one, and what flags an addon out of date is the TOC's Interface
--- number, not this. So it speaks only in a development copy - `dev` from
--- Tools/deploy.ps1, or the raw packager token in an unpackaged checkout - and
--- only once per build: lastBuild latches it, in SavedVariables, which load
--- again since 70009. Every copy records the build, so a dev copy deployed over
--- a release does not announce a patch the player already had.
---
--- The token is built from two pieces ON PURPOSE. The packager replaces it in
--- every file it ships, Lua included, so the whole literal here became
--- `version == "v2.1.1"` in the v2.1.1 release, and every player's copy counted
--- as a development copy (#17). tests/test_manifest.lua fails on the whole
--- literal in any shipped Lua file.
-local UNPACKAGED_VERSION = "@" .. "project-version@"
-local function IsDevelopmentCopy()
-    local version = C_AddOns.GetAddOnMetadata(addonName, "Version")
-    return version == "dev" or version == UNPACKAGED_VERSION
-end
-
 local function OnLogin()
-    local build = select(2, GetBuildInfo())
     RestoreFromMacros()
     Print("Loaded. |cff00ff00/stakeout|r to open config. Tracking %d NPCs.", #StakeoutDB.npcList)
     if macrosRestored or MacrosLoaded() then
@@ -2711,12 +2688,6 @@ local function OnLogin()
     else
         C_Timer.After(15, OnMacrosKnown)
     end
-    local previous = StakeoutDB.lastBuild or MEASURED_ON_BUILD
-    if build ~= previous and IsDevelopmentCopy() then
-        Print("Client build changed: %s -> %s (measured on %s). Check the API dump and re-measure.",
-            previous, tostring(build), MEASURED_ON_BUILD)
-    end
-    SetConfig("lastBuild", build)
 end
 
 local function OnCombatEnd()
@@ -2978,7 +2949,7 @@ Stakeout._test = {
     RegisterEvents = RegisterEvents,
     buttons = targetButtons, frame = function() return targetFrame end,
     settingsLoaded = function() return settingsLoaded end,
-    LINGER = LINGER, MEASURED_ON_BUILD = MEASURED_ON_BUILD,
+    LINGER = LINGER,
     Tick = Tick, MacroSafeName = MacroSafeName, ResetDetections = ResetDetections,
     lastApplied = function() return lastApplied end,
     portraitCount = function() return portraitCount end, FitScale = FitScale, PORTRAIT_MAX = PORTRAIT_MAX, CacheFace = CacheFace,
