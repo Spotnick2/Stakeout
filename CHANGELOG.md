@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Watch-list names match whatever their capitals (#86): `diseased wolf` finds a Diseased Wolf, and its button
+  targets it by the game's spelling. Adding a name already listed in other capitals says it's listed, and
+  `/stakeout remove` takes any capitals.
+
 ## v2.8.0 - 2026-11-28
 
 ### Added

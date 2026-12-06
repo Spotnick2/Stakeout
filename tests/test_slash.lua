@@ -74,6 +74,24 @@ slash("remove Mother Fang")
 eq(#StakeoutDB.npcList, 0, "remove takes a multi-word name")
 slash("remove Nobody")
 check(WoW.chatText():find("not found", 1, true), "removing an unknown name says so")
+
+-- #86: names are the same whatever their case.
+WoW.chat = {}
+slash("add Mother Fang")
+slash("add mother fang")
+eq(#StakeoutDB.npcList, 1, "the same name in another case isn't added twice")
+check(WoW.chatText():find("Already listed:|r mother fang", 1, true), "...it's reported as listed")
+eq(StakeoutDB.npcList[1], "Mother Fang", "...and the entry keeps its first spelling")
+slash("remove MOTHER FANG")
+eq(#StakeoutDB.npcList, 0, "remove matches in any case")
+-- A list saved before #86 can hold both spellings: one remove takes both.
+StakeoutDB.npcList[1], StakeoutDB.npcList[2], StakeoutDB.npcList[3] = "Fedfennel", "Mother Fang", "mother fang"
+WoW.chat = {}
+slash("remove mother Fang")
+eq(#StakeoutDB.npcList, 1, "every spelling of the name goes")
+eq(StakeoutDB.npcList[1], "Fedfennel", "...and nothing else")
+check(WoW.chatText():find("Removed:|r Mother Fang", 1, true), "...named as the first entry was written")
+slash("clear")
 for _, cmd in ipairs({ "list", "reset", "help", "config", "config" }) do
     check(pcall(slash, cmd), "/stakeout " .. cmd .. " runs")
 end

@@ -11,7 +11,7 @@ specific NPC shows up. The target button was inspired by RestedXP's targeting sy
 
 ## Features
 
-- Watch a list of NPCs by exact name
+- Watch a list of NPCs by name (capitals don't matter)
 - Detects them on **nameplates**, as your **target**, or under your **mouse**
 - A small frame with one button per NPC found: **left-click** targets it and puts your raid marker on it,
   **right-click** only targets it. If the game picks a corpse of that name (only when no live one is in reach),
@@ -68,7 +68,8 @@ login, with nothing to click. It uses one character macro slot, or up to three f
 /stakeout reset                  Clear current detections and rescan
 ```
 
-NPC names must match exactly, spaces included (`/stakeout add Captain Flat Tusk`).
+NPC names must be whole, spaces included (`/stakeout add Captain Flat Tusk`). Capitals don't matter:
+`captain flat tusk` finds it too.
 
 ## Configuration
 
