@@ -160,4 +160,141 @@ eq(#StakeoutDB.npcList, 1, "an over-long name from a macro is skipped")
 eq(StakeoutDB.npcList[1], "Mother Fang", "the rest is restored")
 check(#WoW.macroBody("Stakeout List") <= 255, "and the macro written back fits")
 
+------------------------------------------------------------
+-- #110: edits made while the macros are still loading. The saved list is
+-- there first; the macro, arriving later, holds the list as it was at login.
+-- The player's removals, clears and `macro on/off` come after it, in order.
+------------------------------------------------------------
+local function lateLogin(saved)
+    fresh()
+    local t = WoW.loadAddon({ savedDB = { svLoadCheck = 3, npcList = saved } })
+    eq(#WoW.macros, 0, "the macros haven't loaded yet")
+    return t
+end
+local function macrosArrive(body)
+    WoW.SetMacro("Stakeout List", MARK .. "\n/stakeout add " .. body)
+    WoW.fire("UPDATE_MACROS")
+end
+local function listed(name)
+    for _, n in ipairs(StakeoutDB.npcList) do if n == name then return true end end
+    return false
+end
+
+-- Remove: the name stays removed, in the list and in the macro.
+local R = lateLogin({ "Mother Fang", "Fedfennel" })
+SlashCmdList.STAKEOUT("remove Mother Fang")
+check(WoW.chatText():find("Removed:", 1, true), "the removal is confirmed")
+macrosArrive("Mother Fang; Fedfennel")
+check(not listed("Mother Fang"), "#110: a name removed before the macros load doesn't come back")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Fedfennel", "and the macro loses it too")
+eq(R.macroMode(), true, "the macro is still adopted")
+-- Those edits were about the macro at login. A backup adopted later in the
+-- session (`macro on` finding one of ours) is merged whole, as before.
+SlashCmdList.STAKEOUT("macro off")
+WoW.SetMacro("Stakeout List", MARK .. "\n/stakeout add Mother Fang")
+SlashCmdList.STAKEOUT("macro on")
+check(listed("Mother Fang"), "after the login merge, an early removal no longer filters a macro adopted later")
+-- Only that edit: a name the player didn't touch still comes back.
+lateLogin({})
+SlashCmdList.STAKEOUT("add Gruff Swiftbite")
+SlashCmdList.STAKEOUT("remove Gruff Swiftbite")
+macrosArrive("Mother Fang; Gruff Swiftbite")
+eq(StakeoutDB.npcList[1], "Mother Fang", "an untouched name in the macro is restored")
+check(not listed("Gruff Swiftbite"), "a removed one isn't")
+-- In any capitals (#86): the removal folds like the list does.
+lateLogin({ "Mother Fang" })
+SlashCmdList.STAKEOUT("remove MOTHER FANG")
+macrosArrive("Mother Fang")
+eq(#StakeoutDB.npcList, 0, "a removal typed in other capitals keeps the macro's spelling out")
+-- Remove, then add again: the add is the later edit, so the name stays, once.
+lateLogin({ "Mother Fang" })
+SlashCmdList.STAKEOUT("remove Mother Fang")
+SlashCmdList.STAKEOUT("add Mother Fang")
+macrosArrive("Mother Fang")
+eq(#StakeoutDB.npcList, 1, "removed then re-added: listed once")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Mother Fang", "and kept in the macro")
+
+-- Clear: nothing from the macro comes back.
+local C = lateLogin({ "Mother Fang", "Fedfennel" })
+SlashCmdList.STAKEOUT("clear")
+macrosArrive("Mother Fang; Fedfennel")
+eq(#StakeoutDB.npcList, 0, "#110: a list cleared before the macros load stays empty")
+eq(WoW.macroBody("Stakeout List"), MARK, "and the macro is emptied (it stays, as the setting)")
+eq(C.macroMode(), true, "macro mode stays on")
+-- Clear, then add: only the added name.
+lateLogin({ "Mother Fang" })
+SlashCmdList.STAKEOUT("clear")
+SlashCmdList.STAKEOUT("add Gruff Swiftbite")
+macrosArrive("Mother Fang; Fedfennel")
+eq(#StakeoutDB.npcList, 1, "clear then add: one name")
+eq(StakeoutDB.npcList[1], "Gruff Swiftbite", "the one added after the clear")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Gruff Swiftbite", "and the macro holds just it")
+
+-- Macro off: the backup ends up disabled and deleted.
+local O = lateLogin({ "Mother Fang" })
+WoW.SetMacro("Stakeout List", "/cast Hunter's Mark")      -- a player's own macro of that name
+WoW.chat = {}
+SlashCmdList.STAKEOUT("macro off")
+check(WoW.chatText():find("as soon as they have", 1, true), "#110: macro off before the macros load says it waits")
+check(not WoW.chatText():find("were deleted", 1, true), "...rather than claiming the macros were deleted")
+macrosArrive("Mother Fang; Fedfennel")
+eq(O.macroMode(), false, "macro off stays off when the old macro arrives")
+eq(WoW.macroCount("Stakeout List"), 1, "our macro is deleted")
+eq(WoW.macros[1].body, "/cast Hunter's Mark", "and the player's own macro of that name is untouched")
+check(listed("Fedfennel"), "the macro's names are still merged: they were the list at login")
+check(WoW.chatText():find("were deleted", 1, true), "the deletion is confirmed when it happens")
+SlashCmdList.STAKEOUT("add Gruff Swiftbite")
+eq(WoW.macroCount("Stakeout List"), 1, "with macro mode off, a later edit writes no macro")
+
+-- On, then off: off wins. Off, then on: on wins.
+local OO = lateLogin({})
+SlashCmdList.STAKEOUT("macro on")
+SlashCmdList.STAKEOUT("macro off")
+macrosArrive("Mother Fang")
+eq(OO.macroMode(), false, "on then off before the load: off")
+eq(WoW.macroBody("Stakeout List"), nil, "and no Stakeout List macro is left")
+local ON = lateLogin({})
+SlashCmdList.STAKEOUT("macro off")
+SlashCmdList.STAKEOUT("macro on")
+macrosArrive("Mother Fang")
+eq(ON.macroMode(), true, "off then on before the load: on")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Mother Fang", "the macro is adopted")
+
+-- Off, and the macros load in combat: deleted when it ends, never written.
+local OC = lateLogin({ "Mother Fang" })
+SlashCmdList.STAKEOUT("macro off")
+WoW.combat = true
+macrosArrive("Mother Fang")
+eq(OC.macroMode(), false, "in combat: macro mode isn't turned on by the arriving macro")
+eq(WoW.macroCount("Stakeout List"), 1, "and the macro waits for combat to end")
+SlashCmdList.STAKEOUT("remove Mother Fang")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Mother Fang", "an edit in combat writes nothing")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(WoW.macroCount("Stakeout List"), 0, "combat ends: our macro is deleted")
+eq(OC.macroMode(), false, "and macro mode stays off")
+
+-- A removal, and the macros load in combat: merged under the removal, and
+-- written when combat ends.
+lateLogin({ "Mother Fang", "Fedfennel" })
+SlashCmdList.STAKEOUT("remove Mother Fang")
+WoW.combat = true
+macrosArrive("Mother Fang; Fedfennel")
+check(not listed("Mother Fang"), "macros loaded in combat: the removal still holds")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Mother Fang; Fedfennel", "the write waits for combat")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Fedfennel", "combat ends: the macro drops it")
+
+-- Off, the 15 s fallback passes with no macros, then ours loads late: it is
+-- still deleted, not adopted.
+local OL = lateLogin({})
+SlashCmdList.STAKEOUT("macro off")
+WoW.flushTimers()
+eq(OL.macroMode(), false, "the fallback carries out the off")
+macrosArrive("Mother Fang")
+eq(OL.macroMode(), false, "a macro of ours arriving after the fallback doesn't turn it back on")
+eq(WoW.macroCount("Stakeout List"), 0, "and it is deleted")
+eq(StakeoutDB.npcList[1], "Mother Fang", "its names are merged")
+
 done("test_macros_login")

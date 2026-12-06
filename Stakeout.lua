@@ -1701,7 +1701,15 @@ local macrosRestored = false        -- the login restore found our macro (or we 
 -- is written: one created early would be a twin of the real one still
 -- loading, and folding the two later can resurrect names the player removed.
 local macrosKnown = false
-local macroOnPending = false        -- `macro on` asked for before the macros loaded
+-- A `macro on` (true) or `off` (false) waiting for the macros to load, or for
+-- combat to end; nil when none is.
+local macroModePending = nil
+-- What the player did before our macro was read (#110). The macro holds the
+-- list as it was at login, so its names merge in under these edits, never over
+-- them: `removed` holds the folded names removed, `cleared` a clear (which
+-- covers every name in it), and `choice` the last `macro on` or `off`, which an
+-- arriving macro doesn't overturn.
+local early = { removed = {}, cleared = false, choice = nil }
 
 local function IsOurBody(body)
     return type(body) == "string" and
@@ -1753,6 +1761,7 @@ end
 
 -- Merge the names in every copy of our macros into the list; returns how many
 -- were new. Reading every copy matters: the client allows duplicate names.
+-- A name the player removed (or cleared) before the macro was read stays out.
 local function MergeMacroNames()
     local added = 0
     for _, name in ipairs(MACRO_NAMES) do
@@ -1763,7 +1772,10 @@ local function MergeMacroNames()
                     local rest = line:match("^%s*/stakeout add%s+(.+)$")
                     if rest then
                         for _, n in ipairs(ParseNames(rest)) do
-                            if #n <= NAME_MAX and AddNPC(n) then added = added + 1 end
+                            if #n <= NAME_MAX and not early.cleared and not early.removed[Fold(n)]
+                                and AddNPC(n) then
+                                added = added + 1
+                            end
                         end
                     end
                 end
@@ -1827,15 +1839,24 @@ end
 -- Adopt our macro if it is there: merge its names into the list, turn macro
 -- mode on, and write back any names added before it was found (macros can
 -- load after login). Returns whether it was there.
+-- After a `macro off` typed before it loaded (#110), its names are still
+-- merged, but the macro isn't adopted: the off is carried out instead, once
+-- the macros are known and out of combat.
 local function RestoreFromMacros()
     if not FindMacros(MACRO_NAMES[1])[1] then return false end
-    macroMode = true
     macrosRestored = true
     local added = MergeMacroNames()
+    early.removed, early.cleared = {}, false
     if added > 0 then
         Print("Restored %d NPC%s from your Stakeout List macro.", added, added == 1 and "" or "s")
         Rescan()
     end
+    if early.choice == false then
+        macroModePending = false
+        RefreshNPCList()
+        return true
+    end
+    macroMode = true
     RefreshNPCList()
     SyncMacros()
     return true
@@ -1847,11 +1868,20 @@ local function SetMacroMode(on)
         Print("Macros can't be changed in combat; try again when it ends.")
         return macroMode
     end
-    if on and not macrosKnown then
-        macroOnPending = true
-        Print("Your macros haven't loaded yet; Stakeout will turn this on as soon as they have.")
+    early.choice = on
+    if not macrosKnown then
+        -- Carried out once they have: either way, acting now would race the
+        -- macro still loading (a twin, or a delete that misses it).
+        macroModePending = on
+        if on then
+            Print("Your macros haven't loaded yet; Stakeout will turn this on as soon as they have.")
+        else
+            Print("Your macros haven't loaded yet; Stakeout will stop keeping the list in a macro, and " ..
+                "delete the Stakeout List macros, as soon as they have.")
+        end
         return macroMode
     end
+    macroModePending = nil
     if on then
         -- A macro of ours may already be there: adopt it and merge, rather
         -- than write over it.
@@ -1866,7 +1896,6 @@ local function SetMacroMode(on)
         end
     else
         macroMode = false
-        macroOnPending = false
         lastMacroWarning = nil
         for _, name in ipairs(MACRO_NAMES) do DeleteOurMacros(name) end
         Print("Stopped keeping the watch list in a macro; the Stakeout List macros were deleted.")
@@ -1875,12 +1904,13 @@ local function SetMacroMode(on)
     return macroMode
 end
 
--- Carry out a `macro on` that waited for the macros to load - and, if they
--- loaded in combat, for combat to end: it stays pending until it can run.
-local function ApplyPendingMacroOn()
-    if not macroOnPending or not macrosKnown or InCombatLockdown() then return end
-    macroOnPending = false
-    SetMacroMode(true)
+-- Carry out a `macro on` or `off` that waited for the macros to load - and, if
+-- they loaded in combat, for combat to end: it stays pending until it can run.
+local function ApplyPendingMacroMode()
+    if macroModePending == nil or not macrosKnown or InCombatLockdown() then return end
+    local on = macroModePending
+    macroModePending = nil
+    SetMacroMode(on)
 end
 
 local function AddNames(text)
@@ -1910,6 +1940,8 @@ end
 local function RemoveWatched(name)
     local removed = RemoveNPC(name)
     if not removed then return false end
+    -- Our macro, still to load, may hold it too: it mustn't come back (#110).
+    if not macrosRestored then early.removed[Fold(name)] = true end
     ForgetNPC(name)
     RefreshNPCList()
     SyncMacros()
@@ -1919,6 +1951,7 @@ end
 
 local function ClearWatchList()
     ClearNPCs()
+    if not macrosRestored then early.cleared = true end
     ResetDetections()
     RefreshNPCList()
     SyncMacros()
@@ -2668,13 +2701,15 @@ end
 
 -- The macros are loaded (or, for a player with none, 15 s have passed): adopt
 -- ours if it is there, say the settings notice if it still applies, and
--- carry out a `macro on` that had to wait.
+-- carry out a `macro on` or `off` that had to wait. Called again for a macro
+-- of ours found after the 15 s fallback, when a `macro off` must still delete it.
 local function OnMacrosKnown()
-    if macrosKnown then return end
-    macrosKnown = true
-    if not macrosRestored then RestoreFromMacros() end
-    ShowSettingsNotice()
-    ApplyPendingMacroOn()
+    if not macrosKnown then
+        macrosKnown = true
+        if not macrosRestored then RestoreFromMacros() end
+        ShowSettingsNotice()
+    end
+    ApplyPendingMacroMode()
 end
 
 local function OnLogin()
@@ -2698,7 +2733,7 @@ local function OnCombatEnd()
         FitScale()
     end
     if macroSyncPending then SyncMacros() end
-    ApplyPendingMacroOn()
+    ApplyPendingMacroMode()
     RefreshTargetFrame()
 end
 
