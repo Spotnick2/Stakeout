@@ -26,12 +26,13 @@ check(not WoW.chatText():find("doesn't reload saved settings", 1, true), "no set
 check(not WoW.chatText():find("Client build changed", 1, true), "no build note at login: " .. WoW.chatText())
 eq(StakeoutDB.lastBuild, nil, "no build is saved")
 
--- A file from before #85 holds lastBuild: it's cleared at load.
+-- A file from before #85 holds lastBuild: it's left as it is, and nothing
+-- reads or writes it (the owner's decision on #85: no cleanup code).
 WoW.reset()
 WoW.build, WoW.version = "70500", "dev"
 WoW.loadAddon({ savedDB = { svLoadCheck = 3, lastBuild = "70400" } })
 check(WoW.chatText():find("Loaded.", 1, true), "logged in on a newer build")
-check(not WoW.chatText():find("Client build changed", 1, true), "...with no build note")
-eq(StakeoutDB.lastBuild, nil, "...and the old lastBuild is cleared")
+check(not WoW.chatText():find("Client build changed", 1, true), "...with no build note from the old lastBuild")
+eq(StakeoutDB.lastBuild, "70400", "...which is left untouched")
 
 done("test_login")

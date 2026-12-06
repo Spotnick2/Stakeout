@@ -13,7 +13,8 @@ settings write path, or a change to the `StakeoutDB` shape.
 
 **Always hand it `docs/FOREVER-PROBE.md` and `AGENTS.md` alongside the diff.** Those findings are
 measured on the live client, and a cold reviewer will otherwise argue from Classic-era or Retail
-behaviour that doesn't hold here: that the `TargetUnit` proximity trick fires for every name, that
-`SetRaidTarget` and registering the combat log are forbidden, that SavedVariables never load back.
+behaviour that doesn't hold here. What it would miss: the `TargetUnit` proximity trick raises a
+forbidden action for every name, `SetRaidTarget` and registering the combat log are forbidden, and
+SavedVariables load back since 70009 (on earlier builds they didn't).
 `C:/Projects/WoW/References/Forever/api/forever-api-<version>.<build>.md` (take the highest build) is the full API surface if a question turns
 on whether something exists.

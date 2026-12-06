@@ -82,9 +82,6 @@ local function EnsureDefaults()
     -- The "raise the nameplate range" option is gone: plates stop at about
     -- 40 yd on this client whatever it was set to (FOREVER-PROBE.md §7).
     StakeoutDB.maxNameplateDist = nil
-    -- The build a development copy last saw, for a login note that's gone
-    -- (#85: a new build is a diff, made centrally; no addon records one).
-    StakeoutDB.lastBuild = nil
     for k, v in pairs(defaults) do
         if StakeoutDB[k] == nil then
             -- Tables are copied: the default must not be the live list.

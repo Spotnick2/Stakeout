@@ -4,8 +4,8 @@
 
 ### Changed
 
-- Stakeout no longer saves the client build in its settings, and clears the old value (#85). Only development
-  copies used it, for a login note that's gone too.
+- Stakeout no longer saves the client build in its settings (#85). Only development copies used it, for a login
+  note that's gone too.
 
 ### Fixed
 

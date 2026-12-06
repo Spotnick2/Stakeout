@@ -122,8 +122,9 @@ confirmed by use.
 - **An Interface bump:** the full check. Run `/fp steps so core` (`Tools/StakeoutProbe`) to re-check the buttons,
   and restore the old probe from history (see `docs/FOREVER-PROBE.md`) for anything deeper.
 
-The addon records and announces no build: no login note, nothing in SavedVariables (`StakeoutDB.lastBuild`, from
-before #85, is cleared at load). The client already flags an out-of-date `## Interface:`.
+The addon records and announces no build: no login note, nothing in SavedVariables. The client already flags an
+out-of-date `## Interface:`. `StakeoutDB.lastBuild`, written before #85, stays in players' files, unread (the owner's
+decision on #85: no cleanup code). Never reuse the name `lastBuild` for something else.
 
 - **No proximity scanning.** `TargetUnit(name, true)` raises `ADDON_ACTION_FORBIDDEN` (`"UNKNOWN()"`) on
   *every* call, for names that don't exist too, so it can't detect anything. RXPGuides disables it on Forever
@@ -203,13 +204,14 @@ before #85, is cleared at load). The client already flags an out-of-date `## Int
 ## Settings
 
 Every write to `StakeoutDB` goes through the settings write path in `Stakeout.lua` (one function,
-so Blizzard's SavedVariables fix or a migration lands in one place). `svLoadCheck` is written every
-session and never defaulted; it is how the addon notices the client started loading settings again.
-Don't add it to the defaults.
+so a migration lands in one place). SavedVariables load back since 70009. `svLoadCheck` is written every
+session and never defaulted; it is how the addon notices a session whose settings didn't load (the settings
+notice). Don't add it to the defaults.
 
-The watch list can also live in character macros ("Stakeout List", "Stakeout List 2"/"3"), which do survive a
-restart (#2, #5). Whether the macro exists *is* that setting, because nothing else survives, so it's never stored in
-`StakeoutDB`. Macros are written only in the macro section of `Stakeout.lua`, and never in combat (deferred to
+The watch list can also be backed up in character macros ("Stakeout List", "Stakeout List 2"/"3"), which
+survive a restart whatever happens to SavedVariables (#2, #5; before 70009 they were the only thing that did).
+Whether the macro exists *is* that setting, so it survives a session whose settings failed to load, and it's
+never stored in `StakeoutDB`. Macros are written only in the macro section of `Stakeout.lua`, and never in combat (deferred to
 `PLAYER_REGEN_ENABLED`).
 
 **Ownership is the `#stakeout` first line**, never the name or a `/stakeout add` body: players paste export lines into
