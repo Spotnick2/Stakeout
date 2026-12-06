@@ -162,21 +162,41 @@ function Deploy-Addon {
         Select-Object -ExpandProperty Name)
 }
 
-function Deploy-Probe {
-    # The host first: StakeoutProbe has ## Dependencies: ForeverProbe, so
-    # without it the client loads no StakeoutProbe at all.
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+# The ForeverProbe checkout's deploy.ps1, checked before anything is deployed.
+# It must declare -Module (ForeverProbe#47): an older one takes -Module and its
+# path as unbound arguments, deploys only the host and exits 0, which would
+# leave the probe missing or stale under a "Done" (Codex on #108).
+function Get-ForeverProbeDeploy {
+    $script = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $script)) {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
         exit 1
     }
-    # The host, then the module, after ForeverProbe's checks (#100). A refusal
-    # copies nothing, the host included.
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\StakeoutProbe")
-    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused; ForeverProbe and StakeoutProbe were not touched"; exit 1 }
+    $params = $null
+    try { $params = (Get-Command -Name $script -ErrorAction Stop).Parameters } catch { }
+    if (-not ($params -and $params.ContainsKey("Module"))) {
+        Write-Error "$script has no -Module (ForeverProbe#47): update the ForeverProbe checkout (git -C $ForeverProbe pull), nothing was deployed"
+        exit 1
+    }
+    return $script
 }
 
+function Deploy-Probe([string]$script) {
+    # The host first: StakeoutProbe has ## Dependencies: ForeverProbe, so
+    # without it the client loads no StakeoutProbe at all. ForeverProbe's
+    # deploy does both, after checking the module (#100).
+    & pwsh -NoProfile -File $script -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\StakeoutProbe")
+    if ($LASTEXITCODE -ne 0) {
+        # A refused module copies nothing, but a copy that fails partway can
+        # leave the host or some probe files replaced: its output says which.
+        Write-Error "the probe deploy failed (ForeverProbe's deploy.ps1 exit $LASTEXITCODE; its output is above)"
+        exit 1
+    }
+}
+
+$probeDeploy = if ($Probe -or $ProbeOnly) { Get-ForeverProbeDeploy } else { $null }
 if (-not $ProbeOnly) { Deploy-Addon }
-if ($Probe -or $ProbeOnly) { Deploy-Probe }
+if ($probeDeploy) { Deploy-Probe $probeDeploy }
 
 Write-Host ""
 Write-Host "Done. In game:  /console scriptErrors 1  then  /reload (a brand-new addon folder included)" -ForegroundColor Green
