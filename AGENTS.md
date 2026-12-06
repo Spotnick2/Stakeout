@@ -90,7 +90,9 @@ and the combat log. See below. Don't reintroduce them.
   bootstrap copies: never edit them here. A kit need is an issue on the kit, worked around in
   `tests\wow_stubs.lua` with a `-- WowTestKit #N:` comment meanwhile. `tests\run.ps1 -KitDev` runs against the
   `..\WowTestKit` working copy instead of the pin.
-- `Tools/deploy.ps1`: deploys to the local Forever AddOns folder (`-Probe` / `-ProbeOnly` add the probe).
+- `Tools/deploy.ps1`: deploys to the local Forever AddOns folder, with LibGlass at its `.pkgmeta` pin (#105;
+  `-SiblingLibs` for the sibling checkout). `-Probe` / `-ProbeOnly` add the probe, through ForeverProbe's
+  `deploy.ps1 -Module`, which checks and lints it (#100).
 - `Tools/StakeoutProbe/`: the in-game probe, a ForeverProbe module (`/fp so`, never packaged). It measures what quest
   targeting relies on (#25); `docs/FOREVER-PROBE.md` lists its procedures. Its tests run locally only (CI sets
   `FOREVERPROBE_OPTIONAL=1`). The older `/soprobe` that measured sections 1-11 is in git history.
@@ -102,8 +104,10 @@ and the combat log. See below. Don't reintroduce them.
 
 One embedded library, no build step. LibGlass-1.0 comes in through `.pkgmeta` externals, pinned to a tag
 (r9 or later: `Glass.Reflect`). `Libs/` is gitignored; the tests and `Tools/deploy.ps1` read the library
-from a checkout (`$LIBGLASS`, else `..\LibGlass`), and CI fetches the pinned tag (`tests/fetch_libglass.sh`)
-and checks the zip holds exactly the addon and the library's shipped files. Bump the pin only in a release
+from a checkout: the tests from `$LIBGLASS`, else `..\LibGlass`; the deploy from a clean cached copy at the
+pin (the shared `Use-LibAt.ps1`; a `$LIBGLASS` set on purpose still wins, `-SiblingLibs` takes `..\LibGlass`).
+CI fetches the pinned tag (`tests/fetch_libglass.sh`) and checks the zip holds exactly the addon and the
+library's shipped files. Bump the pin only in a release
 made anyway.
 
 The glass on the target frame is textures and plain child frames that never take the mouse, built out of
