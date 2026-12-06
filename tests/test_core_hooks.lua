@@ -136,6 +136,19 @@ T.RefreshTargetFrame()
 eq(shownNames(), "Orgnil Soulscar", "quest buttons still render after a watch reset")
 
 ------------------------------------------------------------
+-- #86: a quest's spelling of a name the watch list shows, in other capitals,
+-- doesn't get a second button.
+------------------------------------------------------------
+clean()
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-R", plate = true })
+WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+specs = { spec("rare MOB", "enemy"), spec("Vile Familiar", "enemy") }
+T.RefreshTargetFrame()
+eq(shownNames(), "Rare Mob,Vile Familiar", "the watch button stands for the quest's other spelling")
+eq(ns.core.IsWatchDisplayed("RARE MOB"), true, "IsWatchDisplayed matches in any case")
+eq(ns.core.IsWatchDisplayed("Rare Mo"), false, "...but only the whole name")
+
+------------------------------------------------------------
 -- Quest groups render after the watch row, each on its own line
 ------------------------------------------------------------
 clean()

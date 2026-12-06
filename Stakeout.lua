@@ -105,23 +105,42 @@ local function SetConfig(key, value)
     StakeoutDB[key] = value
 end
 
--- Returns true if the name was added, false if it was already listed.
+-- A watched name matches whatever its case (#86): "diseased wolf" finds a
+-- Diseased Wolf. C_Intl.ToLower folds accented capitals too; string.lower
+-- only folds A-Z. Only plain strings come here:
+-- the list's own, and names ReadNPC has already checked aren't secret.
+local function Fold(s)
+    local toLower = C_Intl and C_Intl.ToLower
+    if toLower then
+        local ok, folded = pcall(toLower, s)
+        if ok and type(folded) == "string" then return folded end
+    end
+    return s:lower()
+end
+
+-- Returns true if the name was added, false if it was already listed (in
+-- any case).
 local function AddNPC(name)
+    local key = Fold(name)
     for _, npc in ipairs(StakeoutDB.npcList) do
-        if npc == name then return false end
+        if Fold(npc) == key then return false end
     end
     tinsert(StakeoutDB.npcList, name)
     return true
 end
 
+-- Removes every entry with this name in any case (a list saved before #86
+-- can hold two). Returns the first one removed, as it was written, or nil.
 local function RemoveNPC(name)
-    for i, npc in ipairs(StakeoutDB.npcList) do
-        if npc == name then
+    local key, removed = Fold(name), nil
+    for i = #StakeoutDB.npcList, 1, -1 do
+        local npc = StakeoutDB.npcList[i]
+        if Fold(npc) == key then
             tremove(StakeoutDB.npcList, i)
-            return true
+            removed = npc
         end
     end
-    return false
+    return removed
 end
 
 local function ClearNPCs()
@@ -274,9 +293,13 @@ local function Print(msg, ...)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Stakeout]|r " .. fmt(msg, ...))
 end
 
+-- name: a plain string from ReadNPC. The detection is keyed by this observed
+-- name, not the list's spelling, so the button's /targetexact gets the
+-- game's own capitals.
 local function IsInNPCList(name)
+    local key = Fold(name)
     for _, npc in ipairs(StakeoutDB.npcList) do
-        if npc == name then return true end
+        if npc == name or Fold(npc) == key then return true end
     end
     return false
 end
@@ -652,8 +675,17 @@ local function BtnPostClick(self, button, down)
 end
 
 -- The watch list shows a button for every detected name.
+-- In any case (#86): a quest's name for an NPC can differ in capitals from the
+-- one the game shows, which the watch list's button is keyed by (Codex). Both
+-- callers pass a MacroSafeName, so never a secret.
 local function IsWatchDisplayed(name)
-    return detected[name] ~= nil
+    if detected[name] ~= nil then return true end
+    if type(name) ~= "string" then return false end
+    local key = Fold(name)
+    for seen in pairs(detected) do
+        if Fold(seen) == key then return true end
+    end
+    return false
 end
 
 -- What the frame should show, in order: group 1 is the watch list (as it has
@@ -1559,9 +1591,21 @@ local function Tick()
     if quests and quests.Tick then quests.Tick() end
 end
 
+-- Detections are keyed by the name as seen, which can differ in case from
+-- the list's (#86): every key that folds to the same name goes.
 local function ForgetNPC(name)
-    detected[name] = nil
-    announced[name] = nil
+    local key = Fold(name)
+    for seen in pairs(detected) do
+        if Fold(seen) == key then detected[seen] = nil end
+    end
+    for seen in pairs(announced) do
+        if Fold(seen) == key then announced[seen] = nil end
+    end
+    -- And the GUIDs it saw: a late UNIT_DIED for one would otherwise re-arm
+    -- the alert of the next watch of that name (Codex on #86).
+    for guid, seen in pairs(seenGUIDs) do
+        if Fold(seen) == key then seenGUIDs[guid] = nil end
+    end
     RefreshTargetFrame()
 end
 
@@ -1869,11 +1913,12 @@ end
 
 -- One flow each for the slash commands and the config buttons.
 local function RemoveWatched(name)
-    if not RemoveNPC(name) then return false end
+    local removed = RemoveNPC(name)
+    if not removed then return false end
     ForgetNPC(name)
     RefreshNPCList()
     SyncMacros()
-    Print("|cffff6666Removed:|r %s", name)
+    Print("|cffff6666Removed:|r %s", removed)
     return true
 end
 
@@ -2809,7 +2854,7 @@ SlashCmdList["STAKEOUT"] = function(input)
         AddNames(rest)
 
     elseif cmd == "remove" or cmd == "del" then
-        if rest == "" then Print("Usage: /stakeout remove <Exact NPC Name>") return end
+        if rest == "" then Print("Usage: /stakeout remove <NPC Name>") return end
         if not RemoveWatched(rest) then Print("'%s' not found in list.", rest) end
 
     elseif cmd == "list" then

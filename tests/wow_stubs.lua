@@ -471,6 +471,10 @@ function C_AddOns.GetAddOnMetadata(name, key)
 end
 function C_AddOns.IsAddOnLoaded(name) return WoW.addonsLoaded[name] and true or false, WoW.addonsLoaded[name] and true or false end
 
+-- C_Intl.ToLower folds more than ASCII on the client (#86's name matching);
+-- ASCII is what most tests type. test_detection swaps in its own for an accent.
+C_Intl = { ToLower = function(s) return (tostring(s):lower()) end }
+
 C_CVar = {}
 function C_CVar.GetCVar(name) return WoW.cvars[name] end
 function C_CVar.SetCVar(name, value) WoW.cvars[name] = value return true end

@@ -328,4 +328,51 @@ WoW.fire("UPDATE_MOUSEOVER_UNIT")
 eq(rebuilt, 0, "a repeat sighting leaves the buttons (and a hovered tooltip) alone")
 T.buttons[1].SetAttribute = nil
 
+-- 15. A name typed in another case still matches (#86).
+clean()
+SlashCmdList.STAKEOUT("add diseased wolf")
+WoW.SetUnit("nameplate1", { name = "Diseased Wolf", guid = "Creature-7", plate = true })
+WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check(detected["Diseased Wolf"] ~= nil, "a list name in lower case finds the mob")
+eq(detected["diseased wolf"], nil, "...keyed by the name as seen")
+eq(#WoW.sounds, 1, "...with its alert")
+check(WoW.chatText():find("Detected: Diseased Wolf", 1, true), "...naming it as the game does")
+local wolf
+for _, b in ipairs(T.buttons) do
+    if b._shown and (b:GetAttribute("macrotext2") or b:GetAttribute("macrotext") or ""):find("Wolf", 1, true) then
+        wolf = b
+    end
+end
+check(wolf ~= nil, "...and it gets a button")
+check(((wolf and wolf:GetAttribute("macrotext")) or ""):find("/targetexact Diseased Wolf", 1, true),
+    "...whose macro uses the game's capitals")
+
+-- Removing it in yet another case ends the detection seen under the game's.
+SlashCmdList.STAKEOUT("remove DISEASED WOLF")
+eq(detected["Diseased Wolf"], nil, "removing the name in any case forgets its detection")
+eq(announced["Diseased Wolf"], nil, "...and its alert state")
+eq(T.seenGUIDs["Creature-7"], nil, "...and the GUIDs it saw, so a late death can't re-arm a later watch")
+check(WoW.chatText():find("Removed:|r diseased wolf", 1, true), "...naming the entry as it was written")
+WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+eq(detected["Diseased Wolf"], nil, "...and the mob is no longer watched")
+
+-- C_Intl.ToLower folds accented capitals, which string.lower can't; a
+-- C_Intl that throws falls back to string.lower.
+clean()
+local realIntl = C_Intl
+C_Intl = { ToLower = function(s) return (s:gsub("\195\137", "\195\169"):lower()) end }   -- É -> é
+SlashCmdList.STAKEOUT("add \195\169lite gardien")
+WoW.SetUnit("nameplate1", { name = "\195\137lite Gardien", guid = "Creature-8", plate = true })
+WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check(detected["\195\137lite Gardien"] ~= nil, "C_Intl.ToLower matches an accented capital")
+SlashCmdList.STAKEOUT("remove \195\169lite gardien")
+clean()
+C_Intl = { ToLower = function() error("broken on purpose") end }
+SlashCmdList.STAKEOUT("add rare beast")
+WoW.SetUnit("nameplate1", { name = "Rare Beast", guid = "Creature-9", plate = true })
+WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check(detected["Rare Beast"] ~= nil, "a C_Intl.ToLower that throws falls back to string.lower")
+SlashCmdList.STAKEOUT("remove rare beast")
+C_Intl = realIntl
+
 done("test_detection")
