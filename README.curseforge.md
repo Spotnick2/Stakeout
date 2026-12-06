@@ -24,15 +24,15 @@ Pick how the buttons look: icons, or rows with portraits, whole names and quest 
 
 ## Quest mobs, too
 
-Turn on the optional quest buttons and Stakeout shows the visible mobs your unfinished kill objectives name. With Questie, it adds the mobs that drop your quest items and the NPC to turn a quest in to. Waiting for a respawn? Shift+right-click a quest button and Stakeout alerts you when one appears. With Questie, hunt mode gives you a button for the mobs that spawn nearby before you've seen one, to click until one is in reach.
+Turn on the optional quest buttons and Stakeout shows the visible mobs your unfinished kill objectives name. With Questie, it adds the mobs Questie knows drop your quest items (it has no droppers for many of Forever's own items) and the NPC to turn a quest in to. Waiting for a respawn? Shift+right-click a quest button and Stakeout alerts you when one appears. With Questie, hunt mode gives you a button for the mobs that spawn nearby before you've seen one, to click until one is in reach.
 
 ## Your list stays
 
-Stakeout keeps your list and settings between sessions, and can back the list up in a character macro, which brings it back at login even if the settings ever fail to load.
+Stakeout keeps your list and settings between sessions, and can back the list up in character macros (up to three, roughly 30-40 names), which bring the names that fit back at login even if the settings ever fail to load.
 
 ## Good to know
 
-*   Forever's client limits what addons can sense: nameplates (about 40 yards), your target and your mouse do the finding. Nothing detects further out.
+*   Forever's client limits what addons can sense: nameplates, your target and your mouse do the finding. Nameplates reach about 40 yards; beyond that, Stakeout sees an NPC only when you target it or put your mouse over it.
 *   Addons can't place raid marks on their own any more, so the mark comes from your click.
 *   It's your list: Stakeout has no built-in rare database, and watches the names you give it.
 *   Quest buttons are experimental and off by default.
