@@ -198,6 +198,7 @@ What the quest buttons rely on, measured by `/fp so` (`Tools/StakeoutProbe`), Qu
 | `/fp steps so corpse` | which unit `/targetexact` picks with a corpse and live mobs of one name around, and whether `/cleartarget [dead]`, a second `/targetexact`, `/target` or a repeat click reaches a live one | by a quest mob you can kill |
 | `/fp steps so mulgore` | QuestieDB spawns vs where two NPCs stand, in a zone QuestieDB's Era-to-Forever helper re-projects (P3) | Mulgore |
 | `/fp steps so tagged` | #95: `UnitIsTapDenied` (plain or secret) on a mob someone else tagged, an untagged one and one you tagged; whether `/target nameplateN` or `/target [@nameplateN,exists,nodead]` targets that plate's mob; whether an aimed button stays right when the mob is tagged after the aim, or its plate is lost in a fight; plate token stability for 2 minutes; whether `/targetexact` picks the nearer of two live mobs | where several mobs of one quest name are about, ideally with other players (or your other account) |
+| `/fp steps so headers` | #115: whether `ExpandQuestHeader` shows the quests under a collapsed header at once, whether collapsing the same headers from the last row up (keyed by `headerSortKey`, else the title) restores the player's state, what `GetLogIndexForQuestID` answers for a hidden quest, the `QUEST_LOG_UPDATE`s it sends, and whether combat refuses it (Quests.lua's `ReadExpanded`) | anywhere, with a quest log header you can collapse |
 
 **Still open:**
 - Whether `/targetexact` reaches a live hostile with no nameplate (not needed for v1).

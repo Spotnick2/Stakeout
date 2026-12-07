@@ -279,6 +279,136 @@ eq(shown(), "Pygmy Surf Crawler", "back in the shown rows: its button returns")
 WoW.questLog = {}
 Q.Rebuild()
 eq(shown(), "", "a whole read without the quest: it goes")
+
+-- #112: a same-name creature whose plain GUID names another NPC ID is not the
+-- quest's. Hunt off, only A (3247) wanted.
+clean()
+ns.questData = provider
+data.objectives[50] = { { kind = "creature", id = 3247, name = "Bloodtalon Matriarch" } }
+data.names[3247] = "Bloodtalon Matriarch"
+WoW.questLog = { { questID = 50, title = "Matriarch", rows = { row("monster", "0/1 Bloodtalon Matriarch slain") } } }
+Q.Rebuild()
+plate("nameplate1", { name = "Bloodtalon Matriarch", guid = guid(3247, "1"), attackable = true })
+eq(shown(), "Bloodtalon Matriarch", "A itself: its button")
+check(Q.ToggleAlert("Bloodtalon Matriarch"), "...and its alert armed")
+WoW.units.nameplate1 = nil
+WoW.fire("UNIT_DIED", guid(3247, "1"))
+WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+WoW.advance(ns.core.LINGER + 1)
+Q.Tick()
+eq(shown(), "", "A died: no button")
+WoW.chat = {}
+plate("nameplate2", { name = "Bloodtalon Matriarch", guid = guid(9999, "1"), attackable = true })
+eq(shown(), "", "#112: same-name B, its GUID naming NPC 9999: no button for A")
+check(not WoW.chatText():find("Detected:", 1, true), "...and no alert")
+Q.Tick()
+eq(shown(), "", "the next tick agrees")
+plate("nameplate3", { name = "Bloodtalon Matriarch", guid = guid(3247, "2"), attackable = true })
+eq(shown(), "Bloodtalon Matriarch", "A's respawn: the button")
+check(WoW.chatText():find("Detected: Bloodtalon Matriarch", 1, true), "...and the alert")
+-- With B's GUID unreadable, the name decides, as before.
+WoW.units.nameplate3 = nil
+WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate3")
+WoW.advance(ns.core.LINGER + 1)
+Q.Tick()
+plate("nameplate4", { name = "Bloodtalon Matriarch", secretGuid = true, attackable = true })
+eq(shown(), "Bloodtalon Matriarch", "an unreadable GUID: matched by the name")
+Q.ToggleAlert("Bloodtalon Matriarch")
+WoW.units.nameplate4 = nil
+WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
+
+-- #115: a cold start with a collapsed header. Quest targets turned on with no
+-- earlier read: the quests under it are found by opening the header for the
+-- read, which closes it again after.
+local function coldStart(log)
+    Q.SetEnabled(false)                            -- forgets the last read
+    WoW.questLog, WoW.questHeaderCalls = log, {}
+    Q.SetEnabled(true)
+    WoW.flushTimers()
+end
+local function headerLog()
+    return {
+        { header = true, title = "Durotar", sortKey = 1 },
+        { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } },
+        { header = true, title = "The Barrens", sortKey = 2, collapsed = true },
+        { questID = 2, title = "Muted", rows = { row("monster", "0/6 Bristleback Hunter slain") } },
+        { questID = 3, title = "Quilboar", rows = { row("monster", "0/6 Razormane Quilboar slain") } },
+        { header = true, title = "Mulgore", sortKey = 3, collapsed = true },   -- an empty one, collapsed
+    }
+end
+clean()
+StakeoutDB.questMutes = { q2 = true }
+local log115 = headerLog()
+coldStart(log115)
+plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
+eq(shown(), "Razormane Quilboar", "#115: a quest under a header collapsed before the first read is found")
+eq(table.concat(WoW.questHeaderCalls, ","), "expand Mulgore,expand The Barrens,collapse Mulgore,collapse The Barrens",
+    "every collapsed header opened for the read, from the last up, and closed again")
+eq(log115[3].collapsed and log115[6].collapsed and not log115[1].collapsed, true, "the player's header state is kept")
+plate("nameplate2", { name = "Bristleback Hunter", guid = guid(3112), attackable = true })
+eq(shown(), "Razormane Quilboar", "a muted quest found that way stays muted")
+eq(StakeoutDB.questMutes.q2, true, "...and its mute is kept")
+-- Its QUEST_LOG_UPDATE, and later ones, don't open them again: the quests are
+-- known now, read again by ID.
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
+eq(#WoW.questHeaderCalls, 4, "the next rebuild opens nothing")
+eq(shown(), "Razormane Quilboar", "...and keeps the quest")
+-- A quest accepted under the collapsed header: the count changes, so it is
+-- opened again for the read.
+table.insert(log115, 6, { questID = 4, title = "Harpies", rows = { row("monster", "0/6 Witchwing Harpy slain") } })
+WoW.fire("QUEST_ACCEPTED", 4)
+WoW.flushTimers()
+plate("nameplate3", { name = "Witchwing Harpy", guid = guid(3276), attackable = true })
+check(shown():find("Witchwing Harpy", 1, true), "a quest accepted while its header is collapsed is found")
+eq(log115[3].collapsed, true, "...and the header is closed again")
+-- In combat nothing is opened; the first rebuild after it does.
+clean()
+StakeoutDB.questMutes = {}
+WoW.combat = true
+local logC = headerLog()
+coldStart(logC)
+eq(#WoW.questHeaderCalls, 0, "in combat: no header is opened")
+plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
+eq(shown(), "", "...so the hidden quest's mob has no button yet")
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
+eq(shown(), "Razormane Quilboar", "after combat, a rebuild finds it")
+eq(logC[3].collapsed, true, "and leaves the header collapsed")
+-- Off and on again with the same log (the same count): the read is cold
+-- again, so the headers are opened again.
+clean()
+local logR = headerLog()
+coldStart(logR)
+coldStart(logR)
+eq(#WoW.questHeaderCalls, 4, "turned off and on with the same quest count: the headers are opened again")
+plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
+eq(shown(), "Razormane Quilboar", "...and the hidden quest is found")
+-- A read made whole by opening the headers prunes stale mutes, as a whole
+-- read does; the hidden quests' mutes stay.
+StakeoutDB.questMutes = { q2 = true, q77 = true }
+coldStart(headerLog())
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
+eq(StakeoutDB.questMutes.q77, nil, "a mute for a quest no longer in the log is pruned once the read is whole")
+eq(StakeoutDB.questMutes.q2, true, "a hidden quest's mute is kept")
+-- A counted quest the opened headers still don't show: opened once per
+-- count, not at every QUEST_LOG_UPDATE the opening sends.
+clean()
+StakeoutDB.questMutes = {}
+WoW.questLogHidden = { { questID = 88, title = "Nowhere", rows = {} } }
+coldStart(headerLog())
+eq(#WoW.questHeaderCalls, 4, "still short after opening them: one try")
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
+eq(#WoW.questHeaderCalls, 4, "...and none at the QUEST_LOG_UPDATEs after it")
+WoW.questLog, WoW.questHeaderCalls, WoW.questLogHidden = {}, nil, nil
+Q.Rebuild()
+
 -- A stale token (a missed removal, a reused plate) is dropped by the tick.
 clean()
 WoW.questLog = { { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } } }

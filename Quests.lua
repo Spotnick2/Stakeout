@@ -228,6 +228,9 @@ local byName   = {}   -- [provider name] = { Member, ... }: for a unit whose GUI
 local holders  = {}   -- [token] = { [Member] = true }
 local questList = {}  -- the last read of the log: { questID, title, complete, rows, refs, pos }
 local nameRows = {}   -- unfinished monster rows of quests no provider knows: the name rule
+-- The quest count the last read with the headers opened was for (#115): one per
+-- count, so the QUEST_LOG_UPDATE it sends doesn't open them again.
+local expandedFor = nil
 local dirty    = false
 
 local loggedIn, logReady = false, false   -- PLAYER_LOGIN, then a QUEST_LOG_UPDATE after it
@@ -318,6 +321,9 @@ local function Hold(m, token, guid, name)
     -- An armed alert follows the member through a new spelling: checked by
     -- the name it had until now (#94).
     NoteAlertName(m, name)
+    -- A new name with no tier change (a plate named after "Unknown", #111)
+    -- still changes the button's text and its /targetexact macros.
+    if name ~= NameOf(m) then dirty = true end
     m.observed = name
     m.unit = token
     m.lastSeen = GetTime()
@@ -515,15 +521,62 @@ local function ReadLogUnsafe()
             list[#list + 1] = ReadQuest(info.questID, PlainString(info.title), #list + 1)
         end
     end
-    return list, type(total) == "number" and #list >= total
+    return list, type(total) == "number" and #list >= total, total
 end
 
 -- The quests in the log, or nil when it couldn't be read; then whether that
--- was all of them.
+-- was all of them, and how many the log counts.
 local function ReadLog()
-    local ok, list, whole = pcall(ReadLogUnsafe)
-    if ok then return list, whole end
+    local ok, list, whole, total = pcall(ReadLogUnsafe)
+    if ok then return list, whole, total end
     return nil
+end
+
+-- A header's identity across expanding and collapsing (Blizzard's own search
+-- keys them by headerSortKey, QuestMapFrame.lua's SaveHeaderStates).
+local function HeaderKey(info)
+    local key = info.headerSortKey
+    if type(key) == "number" and not C.IsSecret(key) then return key end
+    return PlainString(info.title)
+end
+
+-- The whole log, read with every collapsed header opened for the read and
+-- closed again after it (#115): a quest under a header collapsed before its
+-- first read is in no shown row, and the last read can't name it. As
+-- Blizzard's quest search does it, from the last row up, so opening or closing
+-- a header never moves a row still to visit. Only the headers it opened are
+-- closed again; the player's header state is as it was. Nil when the client
+-- has no ExpandQuestHeader, or nothing was collapsed.
+local function ReadExpanded()
+    local expand, collapse = rawget(_G, "ExpandQuestHeader"), rawget(_G, "CollapseQuestHeader")
+    if type(expand) ~= "function" or type(collapse) ~= "function" then return nil end
+    local okN, n = pcall(C_QuestLog.GetNumQuestLogEntries)
+    if not okN or type(n) ~= "number" then return nil end
+    local opened, any = {}, false
+    for i = n, 1, -1 do
+        local ok, info = pcall(C_QuestLog.GetInfo, i)
+        if ok and type(info) == "table" and info.isHeader and info.isCollapsed == true then
+            local key = HeaderKey(info)
+            if key ~= nil and pcall(expand, i) then
+                opened[key] = (opened[key] or 0) + 1
+                any = true
+            end
+        end
+    end
+    if not any then return nil end
+    local ok, list = pcall(ReadLogUnsafe)
+    -- Closed again whatever the read did.
+    pcall(function()
+        for i = C_QuestLog.GetNumQuestLogEntries(), 1, -1 do
+            local info = C_QuestLog.GetInfo(i)
+            local key = type(info) == "table" and info.isHeader and HeaderKey(info)
+            if key ~= nil and (opened[key] or 0) > 0 and not info.isCollapsed then
+                opened[key] = opened[key] - 1
+                collapse(i)
+            end
+        end
+    end)
+    return ok and list or nil
 end
 
 -- A quest a partial read missed (a collapsed header), read again by its ID:
@@ -600,6 +653,7 @@ local function ClearMembers()
     wipe(byName)
     wipe(nameRows)
     wipe(questList)
+    expandedFor = nil   -- turned on again: the first read may need the headers opened
     -- Quest targets off: no armed alert survives, and its marks go now, in
     -- combat too (region Show/Hide).
     if #alerts > 0 then
@@ -616,7 +670,7 @@ function Rebuild()
         Flush()
         return
     end
-    local list, whole = ReadLog()
+    local list, whole, total = ReadLog()
     if not list then return end   -- unreadable: keep what there is
     -- A partial read (a collapsed header hides quests) keeps the quests it
     -- missed, so their targets and sightings stay: each is read again by its
@@ -628,9 +682,29 @@ function Rebuild()
         for _, old in ipairs(questList) do
             if not present[old.questID] then
                 local quest = RereadMissed(old, #list + 1)
-                if quest then list[#list + 1] = quest end
+                if quest then
+                    list[#list + 1] = quest
+                    present[quest.questID] = true
+                end
             end
         end
+        -- Still short: quests the last read never had (the first read after
+        -- turning quests on, or a quest accepted while its header was
+        -- collapsed, #115). Read with the headers opened, then closed again.
+        -- Not in combat, and once per count of quests: opening and closing
+        -- them sends QUEST_LOG_UPDATE, which rebuilds again.
+        if type(total) == "number" and #list < total and expandedFor ~= total
+            and not InCombatLockdown() then
+            expandedFor = total
+            for _, quest in ipairs(ReadExpanded() or {}) do
+                if not present[quest.questID] then
+                    quest.pos = #list + 1
+                    list[#list + 1] = quest
+                    present[quest.questID] = true
+                end
+            end
+        end
+        whole = type(total) == "number" and #list >= total
     end
 
     local wanted = {}   -- [key] = { npcId, dbName, refs }
@@ -1049,7 +1123,12 @@ local function Match(unit, name, guid)
     if m then
         found[m] = true
     elseif byName[name] then
-        for _, bm in ipairs(byName[name]) do found[bm] = true end
+        -- A readable ID that isn't the member's is another creature with the
+        -- same name: not it (#112), as Shows says on the next tick. With no
+        -- readable ID the name decides.
+        for _, bm in ipairs(byName[name]) do
+            if not (id and bm.npcId and bm.npcId ~= id) then found[bm] = true end
+        end
     end
     local refs = NameRefs(name)
     if #refs > 0 then
@@ -1276,7 +1355,16 @@ local function Select(candidates)
             for _, d in ipairs(due) do
                 if #chosen >= QUEST_MAX then break end
                 -- Two objectives can share their next target: picked once.
-                if not picked[d.nt] then take(d.nt) end
+                -- And a pick earlier in this round may already serve this
+                -- objective (a target it shares with another): then it needs
+                -- none this round, and the slot goes to the next (#119).
+                if not picked[d.nt] then
+                    local served = 0
+                    for _, nt in ipairs(d.o.list) do
+                        if picked[nt] then served = served + 1 end
+                    end
+                    if served < round then take(d.nt) end
+                end
             end
         end
         tsort(others, Prefer)

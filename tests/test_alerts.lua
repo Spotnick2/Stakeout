@@ -711,4 +711,38 @@ check(not noHints:find("click", 1, true) and noHints:find("Alert on", 1, true),
     "...Click hints off: none, the alert's state kept: " .. noHints)
 StakeoutDB.tipClicks = nil
 
+------------------------------------------------------------
+-- #111: a plate named after "Unknown", same GUID, no quest-log event: the
+-- button and both its macros take the real name, at once out of combat and
+-- when combat ends in it, with the alert kept and no second announcement.
+------------------------------------------------------------
+local function renameTest(inCombat)
+    clean()
+    quests({ { 1, { { 701, "Bloodscalp Warrior" } } } })
+    shiftRight(button("Bloodscalp Warrior"))
+    plate("nameplate1", "Unknown", guid(701, "A"))
+    eq(detections("Bloodscalp Warrior"), 1, "the armed mob's plate, still unnamed: one alert")
+    check(button("Unknown"), "a button showing the placeholder")
+    WoW.combat = inCombat
+    WoW.SetUnit("nameplate1", { name = "Bloodscalp Warrior", guid = guid(701, "A"), plate = true, attackable = true })
+    WoW.fire("UNIT_NAME_UPDATE", "nameplate1")
+    if inCombat then
+        check(button("Unknown"), "in combat: the button waits")
+        WoW.combat = false
+        WoW.fire("PLAYER_REGEN_ENABLED")
+    end
+    local b = button("Bloodscalp Warrior")
+    local when = inCombat and "when combat ends" or "out of combat"
+    check(b and not button("Unknown"), "#111: the button takes the real name, " .. when)
+    check(b and (b:GetAttribute("macrotext") or ""):find("/targetexact Bloodscalp Warrior", 1, true),
+        "...its left-click macro too")
+    check(b and (b:GetAttribute("macrotext2") or ""):find("/targetexact Bloodscalp Warrior", 1, true),
+        "...and its right-click macro")
+    check(Q.AlertOn("Bloodscalp Warrior"), "...the alert stays armed")
+    eq(detections("Bloodscalp Warrior"), 1, "...with no second announcement")
+    unplate("nameplate1")
+end
+renameTest(false)
+renameTest(true)
+
 done("test_alerts")

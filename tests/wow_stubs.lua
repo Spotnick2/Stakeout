@@ -348,10 +348,29 @@ local function questLogGuard()
 end
 -- WoW.questLogHidden: quests under a collapsed header. The log counts them and
 -- answers for them by ID, but they aren't among the shown rows GetInfo walks.
+-- Or (#115) a header in WoW.questLog with `collapsed = true`: the quests after
+-- it, up to the next header, aren't shown until ExpandQuestHeader opens it.
+-- WoW.questHeaderCalls records each Expand/CollapseQuestHeader.
+local function shownRows()
+    local rows, hide = {}, false
+    for _, q in ipairs(WoW.questLog) do
+        if q.header then
+            hide = q.collapsed == true
+            rows[#rows + 1] = q
+        elseif not hide then
+            rows[#rows + 1] = q
+        end
+    end
+    return rows
+end
 local function questByID(questID)
+    local rows = shownRows()
+    for i, q in ipairs(rows) do
+        if not q.header and q.questID == questID then return q, i end
+    end
     for _, list in ipairs({ WoW.questLog, WoW.questLogHidden or {} }) do
         for i, q in ipairs(list) do
-            if not q.header and q.questID == questID then return q, list == WoW.questLog and i or 1000 + i end
+            if not q.header and q.questID == questID then return q, 1000 + i end
         end
     end
 end
@@ -359,7 +378,7 @@ function C_QuestLog.GetNumQuestLogEntries()
     questLogGuard()
     local quests = #(WoW.questLogHidden or {})
     for _, q in ipairs(WoW.questLog) do if not q.header then quests = quests + 1 end end
-    return #WoW.questLog, quests
+    return #shownRows(), quests
 end
 function C_QuestLog.GetLogIndexForQuestID(questID)
     questLogGuard()
@@ -368,11 +387,20 @@ function C_QuestLog.GetLogIndexForQuestID(questID)
 end
 function C_QuestLog.GetInfo(index)
     questLogGuard()
-    local q = WoW.questLog[index]
+    local q = shownRows()[index]
     if not q then return nil end
     return { title = q.title or "", questLogIndex = index, questID = q.header and 0 or q.questID,
-             isHeader = q.header and true or false, isHidden = false }
+             isHeader = q.header and true or false, isCollapsed = q.collapsed == true,
+             headerSortKey = q.sortKey, isHidden = false }
 end
+local function setCollapsed(index, collapsed, call)
+    local q = shownRows()[index]
+    WoW.questHeaderCalls = WoW.questHeaderCalls or {}
+    WoW.questHeaderCalls[#WoW.questHeaderCalls + 1] = call .. " " .. tostring(q and q.title)
+    if q and q.header then q.collapsed = collapsed end
+end
+function ExpandQuestHeader(index) setCollapsed(index, false, "expand") end
+function CollapseQuestHeader(index) setCollapsed(index, true, "collapse") end
 function C_QuestLog.GetQuestObjectives(questID)
     questLogGuard()
     local q = questByID(questID)

@@ -15,6 +15,14 @@
   saw for the session; reset and clear drop them.
 - A watched NPC's nameplate that the game hands to another NPC of the same name keeps its button when the first
   one's death arrives late (#114).
+- Quest targets (experimental):
+  - A quest mob first seen as "Unknown" gets its real name on its button and in its targeting macros as soon as
+    the game names it, or when combat ends (#111).
+  - A creature that only shares a quest mob's name no longer gets that mob's button or alert (#112).
+  - Quests under a quest log header that was already collapsed when quest targets came on, or when the quest
+    was accepted, are found: Stakeout opens those headers for one read and closes them again (#115).
+  - At the cap of eight buttons, a target that serves two objectives no longer leaves a third one without a
+    button (#119).
 
 ## v2.8.1 - 2026-12-06
 
