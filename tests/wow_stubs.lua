@@ -383,6 +383,9 @@ end
 function C_QuestLog.GetLogIndexForQuestID(questID)
     questLogGuard()
     local _, index = questByID(questID)
+    -- WoW.questIndexShownOnly: a client that answers nil for a quest under a
+    -- collapsed header (the dump allows nil; /fp steps so headers measures it).
+    if WoW.questIndexShownOnly and index and index > 1000 then return nil end
     return index
 end
 function C_QuestLog.GetInfo(index)

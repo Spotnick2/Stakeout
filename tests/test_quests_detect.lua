@@ -423,6 +423,38 @@ WoW.flushTimers()
 WoW.fire("QUEST_LOG_UPDATE")
 WoW.flushTimers()
 eq(#WoW.questHeaderCalls, 4, "...and none at the QUEST_LOG_UPDATEs after it")
+-- A client that can't find a hidden quest by ID once its header is closed
+-- (Codex on #128): the update the opening sends reads the log it started
+-- from, and doesn't open them again.
+clean()
+WoW.questIndexShownOnly = true
+coldStart(headerLog())
+eq(#WoW.questHeaderCalls, 4, "nil by ID: opened once")
+for _ = 1, 3 do
+    WoW.fire("QUEST_LOG_UPDATE")
+    WoW.flushTimers()
+end
+eq(#WoW.questHeaderCalls, 4, "...and not again at each QUEST_LOG_UPDATE it causes")
+WoW.questIndexShownOnly = nil
+-- Put off in combat, then made whole by a removal before the fight ends: the
+-- fight's end no longer rebuilds (Codex on #128).
+clean()
+WoW.combat = true
+local logD = headerLog()
+coldStart(logD)
+eq(#WoW.questHeaderCalls, 0, "in combat: put off")
+table.remove(logD, 5)   -- quest 3
+table.remove(logD, 4)   -- quest 2
+WoW.fire("QUEST_REMOVED", 3)
+WoW.flushTimers()
+WoW.combat = false
+local reads, count = 0, C_QuestLog.GetNumQuestLogEntries
+C_QuestLog.GetNumQuestLogEntries = function(...) reads = reads + 1 return count(...) end
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.flushTimers()
+C_QuestLog.GetNumQuestLogEntries = count
+eq(reads, 0, "the log was whole again: the fight's end reads nothing")
+eq(#WoW.questHeaderCalls, 0, "...and opens nothing")
 WoW.questLog, WoW.questHeaderCalls, WoW.questLogHidden = {}, nil, nil
 Q.Rebuild()
 

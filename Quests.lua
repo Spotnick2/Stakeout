@@ -228,11 +228,14 @@ local byName   = {}   -- [provider name] = { Member, ... }: for a unit whose GUI
 local holders  = {}   -- [token] = { [Member] = true }
 local questList = {}  -- the last read of the log: { questID, title, complete, rows, refs, pos }
 local nameRows = {}   -- unfinished monster rows of quests no provider knows: the name rule
--- The log the last read with the headers opened ended with (#115): its quest
--- count and IDs. The QUEST_LOG_UPDATE the opening sends finds the same log and
--- doesn't open them again; a quest swapped for another at the same count does.
--- expandDeferred: one was due in combat, so the fight's end rebuilds.
-local expandedFor = nil
+-- The last read with the headers opened (#115): the log it started from and
+-- the one it ended with, each as its quest count and IDs (LogKey). The
+-- QUEST_LOG_UPDATE the opening sends finds one of the two and doesn't open
+-- them again: the second if the hidden quests are read again by ID, the first
+-- if the client can't find them by ID once closed. A quest swapped for another
+-- at the same count is neither.
+-- expandDeferred: one is due but combat put it off, so the fight's end rebuilds.
+local expandedFor = nil   -- { from = key, to = key }
 local expandDeferred = false
 local dirty    = false
 
@@ -684,6 +687,7 @@ function Rebuild()
     end
     local list, whole, total = ReadLog()
     if not list then return end   -- unreadable: keep what there is
+    expandDeferred = false   -- set again below only if this read still needs the headers opened
     -- A partial read (a collapsed header hides quests) keeps the quests it
     -- missed, so their targets and sightings stay: each is read again by its
     -- ID, so its progress stays current and it goes once it leaves the log
@@ -705,11 +709,11 @@ function Rebuild()
         -- collapsed, #115). Read with the headers opened, then closed again.
         -- Not in combat (the fight's end rebuilds), and once per log: opening
         -- and closing them sends QUEST_LOG_UPDATE, which rebuilds again.
-        if type(total) == "number" and #list < total and LogKey(list, total) ~= expandedFor then
+        local key = type(total) == "number" and #list < total and LogKey(list, total) or nil
+        if key and not (expandedFor and (key == expandedFor.from or key == expandedFor.to)) then
             if InCombatLockdown() then
                 expandDeferred = true
             else
-                expandDeferred = false
                 for _, quest in ipairs(ReadExpanded() or {}) do
                     if not present[quest.questID] then
                         quest.pos = #list + 1
@@ -717,7 +721,7 @@ function Rebuild()
                         present[quest.questID] = true
                     end
                 end
-                expandedFor = LogKey(list, total)
+                expandedFor = { from = key, to = LogKey(list, total) }
             end
         end
         whole = type(total) == "number" and #list >= total
