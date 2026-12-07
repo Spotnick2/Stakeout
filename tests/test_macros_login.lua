@@ -214,6 +214,31 @@ macrosArrive("Mother Fang")
 eq(#StakeoutDB.npcList, 1, "removed then re-added: listed once")
 eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Mother Fang", "and kept in the macro")
 
+-- Codex on #125: login ends without a macro of ours (the player has others),
+-- then a clear or removal, then a saved backup adopted with `macro on`: it is
+-- merged whole, not emptied by the clear.
+fresh()
+WoW.SetMacro("Heal", "/cast Heal")
+local A = WoW.loadAddon({ savedDB = { svLoadCheck = 3, npcList = { "Mother Fang" } } })
+WoW.fire("UPDATE_MACROS")                         -- loaded, none ours: the login restore is over
+SlashCmdList.STAKEOUT("clear")
+SlashCmdList.STAKEOUT("add Fedfennel")
+SlashCmdList.STAKEOUT("remove Fedfennel")
+WoW.SetMacro("Stakeout List", MARK .. "\n/stakeout add Mother Fang; Fedfennel")
+SlashCmdList.STAKEOUT("macro on")
+eq(A.macroMode(), true, "the backup is adopted")
+check(listed("Mother Fang") and listed("Fedfennel"), "a clear or removal after login doesn't filter an adopted backup")
+eq(WoW.macroBody("Stakeout List"), MARK .. "\n/stakeout add Mother Fang; Fedfennel", "and it isn't rewritten empty")
+-- The same with no UPDATE_MACROS after login (the macros were there at
+-- PLAYER_LOGIN): a `macro on` typed by the player adopts whole too.
+fresh()
+WoW.SetMacro("Heal", "/cast Heal")
+WoW.loadAddon({ savedDB = { svLoadCheck = 3, npcList = { "Mother Fang" } } })
+SlashCmdList.STAKEOUT("clear")
+WoW.SetMacro("Stakeout List", MARK .. "\n/stakeout add Mother Fang")
+SlashCmdList.STAKEOUT("macro on")
+check(listed("Mother Fang"), "a backup adopted by the player's own macro on is merged whole")
+
 -- Clear: nothing from the macro comes back.
 local C = lateLogin({ "Mother Fang", "Fedfennel" })
 SlashCmdList.STAKEOUT("clear")

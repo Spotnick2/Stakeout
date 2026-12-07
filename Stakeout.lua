@@ -1708,7 +1708,8 @@ local macroModePending = nil
 -- list as it was at login, so its names merge in under these edits, never over
 -- them: `removed` holds the folded names removed, `cleared` a clear (which
 -- covers every name in it), and `choice` the last `macro on` or `off`, which an
--- arriving macro doesn't overturn.
+-- arriving macro doesn't overturn. The edits filter only the automatic login
+-- restore, never a backup the player adopts with `macro on` (Codex on #125).
 local early = { removed = {}, cleared = false, choice = nil }
 
 local function IsOurBody(body)
@@ -1761,8 +1762,9 @@ end
 
 -- Merge the names in every copy of our macros into the list; returns how many
 -- were new. Reading every copy matters: the client allows duplicate names.
--- A name the player removed (or cleared) before the macro was read stays out.
-local function MergeMacroNames()
+-- With `filter`, a name the player removed (or cleared) before the macro was
+-- read stays out.
+local function MergeMacroNames(filter)
     local added = 0
     for _, name in ipairs(MACRO_NAMES) do
         for _, idx in ipairs((FindMacros(name))) do
@@ -1772,8 +1774,8 @@ local function MergeMacroNames()
                     local rest = line:match("^%s*/stakeout add%s+(.+)$")
                     if rest then
                         for _, n in ipairs(ParseNames(rest)) do
-                            if #n <= NAME_MAX and not early.cleared and not early.removed[Fold(n)]
-                                and AddNPC(n) then
+                            local dropped = filter and (early.cleared or early.removed[Fold(n)])
+                            if #n <= NAME_MAX and not dropped and AddNPC(n) then
                                 added = added + 1
                             end
                         end
@@ -1842,11 +1844,11 @@ end
 -- After a `macro off` typed before it loaded (#110), its names are still
 -- merged, but the macro isn't adopted: the off is carried out instead, once
 -- the macros are known and out of combat.
-local function RestoreFromMacros()
+-- `byPlayer`: from `macro on`, which adopts the backup whole.
+local function RestoreFromMacros(byPlayer)
     if not FindMacros(MACRO_NAMES[1])[1] then return false end
     macrosRestored = true
-    local added = MergeMacroNames()
-    early.removed, early.cleared = {}, false
+    local added = MergeMacroNames(not byPlayer)
     if added > 0 then
         Print("Restored %d NPC%s from your Stakeout List macro.", added, added == 1 and "" or "s")
         Rescan()
@@ -1885,7 +1887,9 @@ local function SetMacroMode(on)
     if on then
         -- A macro of ours may already be there: adopt it and merge, rather
         -- than write over it.
-        if not RestoreFromMacros() then
+        -- Never filtered by the login's edits: a waiting `macro on` runs only
+        -- after the login restore has read the macro, or found none.
+        if not RestoreFromMacros(true) then
             macroMode = true
             macroMode = SyncMacros()
             macrosRestored = macroMode
