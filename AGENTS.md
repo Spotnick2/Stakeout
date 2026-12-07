@@ -84,8 +84,10 @@ and the combat log. See below. Don't reintroduce them.
   - **The log:** `GetInfo` walks the shown rows only, so a quest under a collapsed header is missing from a read.
     One the last read had is read again by ID. One it never had (the first read after turning quests on, or one
     accepted while its header is collapsed) is found by `ReadExpanded`: every collapsed header opened for one read
-    and closed again, from the last row up, keyed by `headerSortKey` (as Blizzard's quest search does). Out of
-    combat only, and once per quest count, since it sends `QUEST_LOG_UPDATE` (#115, `/fp steps so headers`).
+    and closed again, from the last row up, keyed by `headerSortKey` (as Blizzard's quest search does). Once per
+    log (its quest count and IDs, so a quest swapped for another at the same count still opens them), since it
+    sends `QUEST_LOG_UPDATE`. Out of combat only: one due in combat rebuilds at `PLAYER_REGEN_ENABLED` (#115,
+    `/fp steps so headers`).
   - **The cap of eight** (`Select`): in a round, an objective a pick already serves (a target it shares) takes no
     slot of its own (#119).
 - `QuestieData.lua`: the provider (#68), from `LibQuestieDB` when it's loaded and `RequireContract(4)` holds;

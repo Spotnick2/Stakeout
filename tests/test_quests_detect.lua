@@ -362,7 +362,25 @@ WoW.flushTimers()
 plate("nameplate3", { name = "Witchwing Harpy", guid = guid(3276), attackable = true })
 check(shown():find("Witchwing Harpy", 1, true), "a quest accepted while its header is collapsed is found")
 eq(log115[3].collapsed, true, "...and the header is closed again")
--- In combat nothing is opened; the first rebuild after it does.
+-- A quest abandoned and another accepted under the same collapsed header:
+-- back to the same count, but not the same log, so it is opened again (Codex
+-- on #128).
+clean()
+StakeoutDB.questMutes = {}
+local logS = headerLog()
+coldStart(logS)
+eq(#WoW.questHeaderCalls, 4, "cold start: opened once")
+table.remove(logS, 4)   -- quest 2
+WoW.fire("QUEST_REMOVED", 2)
+WoW.flushTimers()
+eq(#WoW.questHeaderCalls, 4, "one abandoned: the rest are read by ID, nothing opened")
+table.insert(logS, 5, { questID = 5, title = "Swapped", rows = { row("monster", "0/6 Kolkar Drudge slain") } })
+WoW.fire("QUEST_ACCEPTED", 5)
+WoW.flushTimers()
+plate("nameplate1", { name = "Kolkar Drudge", guid = guid(3119), attackable = true })
+check(shown():find("Kolkar Drudge", 1, true), "another accepted under it, back at the same count: found")
+eq(#WoW.questHeaderCalls, 8, "...by opening the headers again")
+-- In combat nothing is opened; the fight's end alone rebuilds and does.
 clean()
 StakeoutDB.questMutes = {}
 WoW.combat = true
@@ -373,9 +391,8 @@ plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable
 eq(shown(), "", "...so the hidden quest's mob has no button yet")
 WoW.combat = false
 WoW.fire("PLAYER_REGEN_ENABLED")
-WoW.fire("QUEST_LOG_UPDATE")
 WoW.flushTimers()
-eq(shown(), "Razormane Quilboar", "after combat, a rebuild finds it")
+eq(shown(), "Razormane Quilboar", "after combat, with no quest event, a rebuild finds it")
 eq(logC[3].collapsed, true, "and leaves the header collapsed")
 -- Off and on again with the same log (the same count): the read is cold
 -- again, so the headers are opened again.

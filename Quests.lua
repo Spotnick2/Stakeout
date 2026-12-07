@@ -228,9 +228,12 @@ local byName   = {}   -- [provider name] = { Member, ... }: for a unit whose GUI
 local holders  = {}   -- [token] = { [Member] = true }
 local questList = {}  -- the last read of the log: { questID, title, complete, rows, refs, pos }
 local nameRows = {}   -- unfinished monster rows of quests no provider knows: the name rule
--- The quest count the last read with the headers opened was for (#115): one per
--- count, so the QUEST_LOG_UPDATE it sends doesn't open them again.
+-- The log the last read with the headers opened ended with (#115): its quest
+-- count and IDs. The QUEST_LOG_UPDATE the opening sends finds the same log and
+-- doesn't open them again; a quest swapped for another at the same count does.
+-- expandDeferred: one was due in combat, so the fight's end rebuilds.
 local expandedFor = nil
+local expandDeferred = false
 local dirty    = false
 
 local loggedIn, logReady = false, false   -- PLAYER_LOGIN, then a QUEST_LOG_UPDATE after it
@@ -540,6 +543,14 @@ local function HeaderKey(info)
     return PlainString(info.title)
 end
 
+-- A read's quest count and its quest IDs, sorted: which log it was.
+local function LogKey(list, total)
+    local ids = {}
+    for _, quest in ipairs(list) do ids[#ids + 1] = quest.questID end
+    table.sort(ids)
+    return total .. ":" .. table.concat(ids, ",")
+end
+
 -- The whole log, read with every collapsed header opened for the read and
 -- closed again after it (#115): a quest under a header collapsed before its
 -- first read is in no shown row, and the last read can't name it. As
@@ -654,6 +665,7 @@ local function ClearMembers()
     wipe(nameRows)
     wipe(questList)
     expandedFor = nil   -- turned on again: the first read may need the headers opened
+    expandDeferred = false
     -- Quest targets off: no armed alert survives, and its marks go now, in
     -- combat too (region Show/Hide).
     if #alerts > 0 then
@@ -691,17 +703,21 @@ function Rebuild()
         -- Still short: quests the last read never had (the first read after
         -- turning quests on, or a quest accepted while its header was
         -- collapsed, #115). Read with the headers opened, then closed again.
-        -- Not in combat, and once per count of quests: opening and closing
-        -- them sends QUEST_LOG_UPDATE, which rebuilds again.
-        if type(total) == "number" and #list < total and expandedFor ~= total
-            and not InCombatLockdown() then
-            expandedFor = total
-            for _, quest in ipairs(ReadExpanded() or {}) do
-                if not present[quest.questID] then
-                    quest.pos = #list + 1
-                    list[#list + 1] = quest
-                    present[quest.questID] = true
+        -- Not in combat (the fight's end rebuilds), and once per log: opening
+        -- and closing them sends QUEST_LOG_UPDATE, which rebuilds again.
+        if type(total) == "number" and #list < total and LogKey(list, total) ~= expandedFor then
+            if InCombatLockdown() then
+                expandDeferred = true
+            else
+                expandDeferred = false
+                for _, quest in ipairs(ReadExpanded() or {}) do
+                    if not present[quest.questID] then
+                        quest.pos = #list + 1
+                        list[#list + 1] = quest
+                        present[quest.questID] = true
+                    end
                 end
+                expandedFor = LogKey(list, total)
             end
         end
         whole = type(total) == "number" and #list >= total
@@ -1603,6 +1619,8 @@ end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:SetScript("OnEvent", function(_, event)
+    -- The fight's end matters only for a header read combat put off (#115).
+    if event == "PLAYER_REGEN_ENABLED" and not expandDeferred then return end
     if event == "PLAYER_LOGIN" then
         loggedIn = true
     elseif event == "QUEST_LOG_UPDATE" and loggedIn then
@@ -1614,7 +1632,7 @@ eventFrame:SetScript("OnEvent", function(_, event)
 end)
 C.RegisterEvents(eventFrame, "PLAYER_LOGIN", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED",
     "QUEST_TURNED_IN", "QUEST_WATCH_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS",
-    "PLAYER_ENTERING_WORLD")
+    "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED")
 
 ns.quests = {
     OnUnit = OnUnit, OnPlateRemoved = OnPlateRemoved, OnUnitDied = OnUnitDied, Tick = Tick,
