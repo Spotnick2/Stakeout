@@ -230,8 +230,15 @@ unregistered: later ones echo Stakeout's own writes, and a restore then could br
 whose write is still pending. A restore writes the merged list back (names added before it are kept).
 **No macro is written before the client has loaded the macros** (it reports some, or 15 s pass for a player with
 none). A `/stakeout macro on` before then waits: a macro created early would be a twin of the real one, and
-folding twins later can bring back names the player removed. The login settings notice waits for the same
-moment.
+folding twins later can bring back names the player removed. A `macro off` waits too, and the last of the two
+wins. The login settings notice waits for the same moment.
+**Edits made before the macro is read come after it (#110).** The saved list is there first, and the macro, when it
+arrives, holds the list as it was at login. So the merge skips a name removed in the meantime (folded, #86) and
+every name after a clear (`early` in Stakeout.lua); an add is already in the list. After a `macro off`, an arriving
+macro's names are still merged, but it is deleted rather than adopted, once out of combat. Those edits filter
+the automatic login restore only: a backup the player adopts with `macro on` is merged whole, even after a clear
+(Codex on #125: it would otherwise be rewritten empty). A waiting `macro on` runs after the login restore, so it
+never needs the filter.
 
 ## Workflow
 
