@@ -13,6 +13,7 @@ local detected, announced = T.detected, T.announced
 local function clean()
     for k in pairs(detected) do detected[k] = nil end
     for k in pairs(announced) do announced[k] = nil end
+    for k in pairs(T.quietGuids) do T.quietGuids[k] = nil end
     WoW.units, WoW.sounds, WoW.chat, WoW.flashes, WoW.combat = {}, {}, {}, 0, false
     T.RefreshTargetFrame()
 end
@@ -351,7 +352,7 @@ check(((wolf and wolf:GetAttribute("macrotext")) or ""):find("/targetexact Disea
 SlashCmdList.STAKEOUT("remove DISEASED WOLF")
 eq(detected["Diseased Wolf"], nil, "removing the name in any case forgets its detection")
 eq(announced["Diseased Wolf"], nil, "...and its alert state")
-eq(T.seenGUIDs["Creature-7"], nil, "...and the GUIDs it saw, so a late death can't re-arm a later watch")
+eq(T.quietGuids["Diseased Wolf"], nil, "...and the GUIDs it saw, so a late death can't re-arm a later watch")
 check(WoW.chatText():find("Removed:|r diseased wolf", 1, true), "...naming the entry as it was written")
 WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
 eq(detected["Diseased Wolf"], nil, "...and the mob is no longer watched")
@@ -374,5 +375,157 @@ WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
 check(detected["Rare Beast"] ~= nil, "a C_Intl.ToLower that throws falls back to string.lower")
 SlashCmdList.STAKEOUT("remove rare beast")
 C_Intl = realIntl
+
+------------------------------------------------------------
+-- 16. A late death re-arms only its own detection's quiet (#113).
+------------------------------------------------------------
+local function plateIn(guid)
+    WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = guid, plate = true })
+    WoW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+end
+local function plateOut()
+    WoW.units.nameplate1 = nil
+    WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+end
+local function quietRuns() return type(announced["Rare Mob"]) == "number" end
+
+-- Spawn A comes and goes; its quiet runs out; spawn B comes and goes.
+clean()
+plateIn("Creature-A")
+plateOut()
+check(quietRuns(), "A left: quiet")
+WoW.advance(T.REARM + 1)
+plateIn("Creature-B")
+eq(#WoW.sounds, 2, "B, after A's quiet: alerts")
+plateOut()
+check(quietRuns(), "B left: quiet")
+WoW.fire("UNIT_DIED", "Creature-A")
+check(quietRuns(), "#113: A's late death leaves B's quiet intact")
+plateIn("Creature-B")
+eq(#WoW.sounds, 2, "...so walking back to B doesn't alert a second time")
+-- A matching death just after the plate goes still re-arms at once.
+plateOut()
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(announced["Rare Mob"], nil, "B's own death, just after its plate went: re-armed at once")
+plateIn("Creature-C")
+eq(#WoW.sounds, 3, "and its respawn alerts")
+
+-- The same with the sweep between them: the expired quiet's GUIDs are
+-- dropped once they can't affect an alert.
+clean()
+plateIn("Creature-A")
+plateOut()
+eq(T.quietGuids["Rare Mob"] and T.quietGuids["Rare Mob"]["Creature-A"], true, "A's GUID is kept while its quiet runs")
+T.Sweep()
+check(T.quietGuids["Rare Mob"] ~= nil, "...through a sweep inside the quiet")
+WoW.advance(T.REARM + 1)
+T.Sweep()
+eq(T.quietGuids["Rare Mob"], nil, "a sweep after the quiet drops it")
+plateIn("Creature-B")
+plateOut()
+WoW.fire("UNIT_DIED", "Creature-A")
+check(quietRuns(), "and A's death then can't touch B's quiet")
+
+-- Clear and reset drop the identities with the detections, and a re-added
+-- name starts clean.
+clean()
+plateIn("Creature-A")
+plateOut()
+check(next(T.quietGuids) ~= nil, "a quiet with its GUIDs")
+SlashCmdList.STAKEOUT("reset")
+eq(next(T.quietGuids), nil, "#113: reset drops them")
+plateIn("Creature-A")
+plateOut()
+SlashCmdList.STAKEOUT("remove rare mob")
+eq(T.quietGuids["Rare Mob"], nil, "removing the name drops them (in any capitals)")
+SlashCmdList.STAKEOUT("add Rare Mob")
+plateIn("Creature-A")
+plateOut()
+SlashCmdList.STAKEOUT("clear")
+eq(next(T.quietGuids), nil, "clear drops them")
+SlashCmdList.STAKEOUT("add Rare Mob; Twin Mob")
+WoW.sounds = {}
+plateIn("Creature-B")
+eq(#WoW.sounds, 1, "re-added: B alerts")
+plateOut()
+WoW.fire("UNIT_DIED", "Creature-A")
+check(quietRuns(), "and a death from before the clear leaves B's quiet intact")
+
+------------------------------------------------------------
+-- 17. A watched plate reused by another spawn of the name (#114).
+------------------------------------------------------------
+clean()
+plateIn("Creature-A")
+eq(#WoW.sounds, 1, "A on the plate: one alert")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })   -- no event
+T.Sweep()
+eq(detected["Rare Mob"].plates.nameplate1, "Creature-B", "#114: the sweep moves the plate to B")
+WoW.fire("UNIT_DIED", "Creature-A")
+check(detected["Rare Mob"] ~= nil, "A's late death keeps the detection")
+check(T.buttons[1]._shown, "...and B's button")
+eq(#WoW.sounds, 1, "...with no second arrival alert")
+T.Sweep()
+check(detected["Rare Mob"] ~= nil, "the next sweep keeps it too")
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(detected["Rare Mob"], nil, "B's own death clears it")
+
+-- The GUID is unreadable during the switch: the plate isn't A's any more.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, secretGuid = true })
+T.Sweep()
+eq(detected["Rare Mob"].plates.nameplate1, true, "an unreadable GUID: the plate holds an unknown spawn")
+WoW.fire("UNIT_DIED", "Creature-A")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "A's late death keeps the button")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })
+T.Sweep()
+eq(detected["Rare Mob"].plates.nameplate1, "Creature-B", "readable again: the plate holds B")
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(detected["Rare Mob"], nil, "and B's death clears it")
+eq(#WoW.sounds, 1, "one alert all along")
+
+-- Codex on #127, 1: A's death arrives before any sweep saw the switch.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })   -- no event, no sweep
+WoW.fire("UNIT_DIED", "Creature-A")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "death before the sweep: B's button stays")
+eq(detected["Rare Mob"].plates.nameplate1, "Creature-B", "the plate follows B")
+eq(#WoW.sounds, 1, "no second alert")
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(detected["Rare Mob"], nil, "B's death clears it")
+-- ...with B's GUID unreadable.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, secretGuid = true })
+WoW.fire("UNIT_DIED", "Creature-A")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "unreadable B, death before the sweep: the button stays")
+eq(detected["Rare Mob"].plates.nameplate1, true, "the plate holds an unknown spawn")
+-- The plate still shows the dying A (dead by now): it goes, as before.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-A", plate = true, dead = true })
+WoW.fire("UNIT_DIED", "Creature-A")
+eq(detected["Rare Mob"], nil, "the plate of the one that died goes with it")
+
+-- Codex on #127, 2: B dies first, A's death never arrives.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })
+T.Sweep()
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, dead = true })
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(detected["Rare Mob"], nil, "B's death took the last plate: it ends now, not after LINGER")
+check(not T.buttons[1]._shown, "and the button goes")
+eq(announced["Rare Mob"], nil, "a death re-arms the alert")
+-- ...but a live one of the name still in the target keeps it.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })
+T.Sweep()
+WoW.SetUnit("target", { name = "Rare Mob", guid = "Creature-C" })
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, dead = true })
+WoW.fire("UNIT_DIED", "Creature-B")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "another live one targeted: the button stays")
 
 done("test_detection")

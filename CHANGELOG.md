@@ -10,6 +10,11 @@
 - A watch-list name holding a line break or another control character is refused when added, with a message,
   and the other names in the same paste are kept (#124). One already in a saved list is left out of the macro
   backup and the export, so each backup macro stays its marker and one add line, and every other name comes back.
+- The late death of a watched NPC seen earlier no longer re-arms the alert of a later one of the same name, so
+  walking back to the later one doesn't alert twice (#113). Stakeout also stops keeping every watched NPC it ever
+  saw for the session; reset and clear drop them.
+- A watched NPC's nameplate that the game hands to another NPC of the same name keeps its button when the first
+  one's death arrives late (#114).
 
 ## v2.8.1 - 2026-12-06
 
