@@ -484,4 +484,48 @@ WoW.fire("UNIT_DIED", "Creature-B")
 eq(detected["Rare Mob"], nil, "and B's death clears it")
 eq(#WoW.sounds, 1, "one alert all along")
 
+-- Codex on #127, 1: A's death arrives before any sweep saw the switch.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })   -- no event, no sweep
+WoW.fire("UNIT_DIED", "Creature-A")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "death before the sweep: B's button stays")
+eq(detected["Rare Mob"].plates.nameplate1, "Creature-B", "the plate follows B")
+eq(#WoW.sounds, 1, "no second alert")
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(detected["Rare Mob"], nil, "B's death clears it")
+-- ...with B's GUID unreadable.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, secretGuid = true })
+WoW.fire("UNIT_DIED", "Creature-A")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "unreadable B, death before the sweep: the button stays")
+eq(detected["Rare Mob"].plates.nameplate1, true, "the plate holds an unknown spawn")
+-- The plate still shows the dying A (dead by now): it goes, as before.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-A", plate = true, dead = true })
+WoW.fire("UNIT_DIED", "Creature-A")
+eq(detected["Rare Mob"], nil, "the plate of the one that died goes with it")
+
+-- Codex on #127, 2: B dies first, A's death never arrives.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })
+T.Sweep()
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, dead = true })
+WoW.fire("UNIT_DIED", "Creature-B")
+eq(detected["Rare Mob"], nil, "B's death took the last plate: it ends now, not after LINGER")
+check(not T.buttons[1]._shown, "and the button goes")
+eq(announced["Rare Mob"], nil, "a death re-arms the alert")
+-- ...but a live one of the name still in the target keeps it.
+clean()
+plateIn("Creature-A")
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true })
+T.Sweep()
+WoW.SetUnit("target", { name = "Rare Mob", guid = "Creature-C" })
+WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-B", plate = true, dead = true })
+WoW.fire("UNIT_DIED", "Creature-B")
+check(detected["Rare Mob"] ~= nil and T.buttons[1]._shown, "another live one targeted: the button stays")
+
 done("test_detection")

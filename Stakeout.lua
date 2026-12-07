@@ -1575,22 +1575,43 @@ local function UnitDied(guid)
             if not detected[name] then announced[name] = nil end
         end
     end
-    local changed = false
+    local changed, sweep = false, false
     for name, entry in pairs(detected) do
         if entry.guids[guid] then
             entry.guids[guid] = nil
             entry.sawDeath = true
+            local hadPlates = next(entry.plates) ~= nil
             for token, g in pairs(entry.plates) do
-                if g == guid then entry.plates[token] = nil end
+                if g == guid then
+                    -- The token may show another spawn of the name by now (a
+                    -- plate reused before the sweep saw it, #114, Codex on
+                    -- #127): a live one of this name isn't the one that died,
+                    -- so the plate follows it, as the sweep would.
+                    local seen, now = ReadNPC(token)
+                    if seen == name and now ~= guid then
+                        entry.plates[token] = now or true
+                        if now then entry.guids[now] = true end
+                    else
+                        entry.plates[token] = nil
+                    end
+                end
             end
-            -- Another NPC of this name was seen and hasn't died: keep the
-            -- entry and let Sweep decide whether it is still around.
             if not next(entry.plates) and not next(entry.guids) then
                 detected[name] = nil
                 announced[name] = nil   -- a respawn alerts again
                 changed = true
+            elseif hadPlates and not next(entry.plates) then
+                -- The death took its last plate, but another NPC of this name
+                -- was seen and hasn't died: as for a removed plate, it ends
+                -- now unless the target or the mouseover shows one (Codex on
+                -- #127: it lingered otherwise).
+                entry.lastSeen = 0
+                sweep = true
             end
         end
+    end
+    if sweep then
+        Sweep()   -- refreshes the frame itself when it ends one
     end
     if changed then RefreshTargetFrame() end
     local quests = ns.quests
