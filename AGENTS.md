@@ -223,6 +223,9 @@ macros of their own, and two macros can share a name (measured). Character macro
 (`GetNumMacros`/`GetMacroInfo`), never trusted to `GetMacroIndexByName`, which returns only one match. A macro
 without the marker, or an account macro, is never edited or deleted. The marker must stay a `#` line: those are
 ignored when a macro runs, while any other text line would be said in chat.
+**One line per name (#124).** `ListableName` (`MacroSafeName`, plus no `;`, the add line's separator) is the one rule
+for a watch-list name: `AddNames` refuses one that fails it, alone, and the macro restore and `ExportLines` skip
+it. A saved list from before keeps such an entry, but it never reaches a backup body or an export line.
 
 The list is restored at `PLAYER_LOGIN`, then at each `UPDATE_MACROS` until Stakeout's macro has been found, or
 the macros are known to be loaded without it (an early update can come before macros load). After that the event is

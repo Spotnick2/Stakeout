@@ -322,4 +322,82 @@ eq(OL.macroMode(), false, "a macro of ours arriving after the fallback doesn't t
 eq(WoW.macroCount("Stakeout List"), 0, "and it is deleted")
 eq(StakeoutDB.npcList[1], "Mother Fang", "its names are merged")
 
+------------------------------------------------------------
+-- #124: one line per name. A list from an older SavedVariables file can hold
+-- a name with a line break (or a ";"); it is left out of the backup and the
+-- export alone, and every other name round-trips.
+------------------------------------------------------------
+local VALID = { "Mor'Ladim", "\195\137lise Gr\195\162ce-\195\150", "Kurzen's Agent (Elite)", "Fedfennel" }
+local MIXED = { VALID[1], "Mother\nFang", VALID[2], "Semi;colon", VALID[3], "Tab\tbed", VALID[4], "Bell\7" }
+fresh()
+WoW.SetMacro("Heal", "/cast Heal")                -- macros loaded: none ours
+local N = WoW.loadAddon({ savedDB = { svLoadCheck = 3, npcList = MIXED } })
+SlashCmdList.STAKEOUT("macro on")
+eq(N.macroMode(), true, "macro on with the mixed list")
+local bodies = {}
+for _, m in ipairs(WoW.macros) do
+    if m.body:sub(1, #MARK + 1) == MARK .. "\n" or m.body == MARK then
+        bodies[#bodies + 1] = m
+        local lines = {}
+        for line in (m.body .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
+        eq(#lines, 2, m.name .. ": its marker and one add line, nothing more")
+        eq(lines[1], MARK, m.name .. ": the marker first")
+        eq(lines[2]:sub(1, 14), "/stakeout add ", m.name .. ": then the add line")
+        check(not lines[2]:find("%c"), m.name .. ": with no control character in it")
+    end
+end
+eq(#bodies, 1, "the valid names fit one backup macro")
+eq(#StakeoutDB.npcList, #MIXED, "the list itself is left as it is")
+
+-- The export box: only add lines (and the blank lines between them).
+WoW.chat = {}
+SlashCmdList.STAKEOUT("export")
+local exported = {}
+for line in (StakeoutExportFrame.eb:GetText() .. "\n"):gmatch("([^\n]*)\n") do
+    if line ~= "" then
+        eq(line:sub(1, 14), "/stakeout add ", "every export line is an add line: " .. line)
+        for _, n in ipairs(N.ParseNames(line:sub(15))) do exported[#exported + 1] = n end
+    end
+end
+eq(#exported, #VALID, "the export holds the valid names")
+for i, n in ipairs(VALID) do eq(exported[i], n, "export, in order: " .. n) end
+
+-- Restoring the backup in a new session reproduces every valid name.
+local saved = {}
+for _, m in ipairs(bodies) do saved[#saved + 1] = { name = m.name, body = m.body } end
+fresh()
+for _, m in ipairs(saved) do WoW.SetMacro(m.name, m.body) end
+WoW.loadAddon()
+eq(#StakeoutDB.npcList, #VALID, "the restore brings back the valid names, no more")
+for i, n in ipairs(VALID) do eq(StakeoutDB.npcList[i], n, "restored, in order: " .. n) end
+
+-- Typed or pasted: the bad entry is refused alone, with a message.
+fresh()
+WoW.loadAddon()
+WoW.chat = {}
+SlashCmdList.STAKEOUT("add Mor'Ladim; Bad\nName; Tab\tbed; \195\137lise")
+eq(#StakeoutDB.npcList, 2, "the two valid names are added")
+eq(StakeoutDB.npcList[2], "\195\137lise", "accents included")
+check(WoW.chatText():find("Not an NPC name", 1, true), "the others are refused with a message")
+check(WoW.chatText():find("Bad Name", 1, true), "showing the name on one line")
+check(not WoW.chatText():find("Bad\nName", 1, true), "never with its line break")
+-- Codex on #126: an over-long entry with an early line break is refused as
+-- too long, and shown on one line as well.
+WoW.chat = {}
+SlashCmdList.STAKEOUT("add Long\nStart " .. string.rep("x", 120) .. "; Fedfennel")
+eq(StakeoutDB.npcList[3], "Fedfennel", "the valid name beside it is added")
+check(WoW.chatText():find("Too long", 1, true), "the long one is refused as too long")
+check(WoW.chatText():find("Long Start", 1, true), "shown on one line")
+for _, msg in ipairs(WoW.chat) do
+    check(not msg:find("%c"), "no control character reaches a chat message: " .. msg:gsub("%c", "?"))
+end
+
+-- A macro line holding a control character (a hand-edited backup) restores
+-- the rest of its names.
+fresh()
+WoW.SetMacro("Stakeout List", MARK .. "\n/stakeout add Mor'Ladim; Bell\7; Fedfennel")
+WoW.loadAddon()
+eq(#StakeoutDB.npcList, 2, "a control character in a macro name: that name alone is skipped")
+eq(StakeoutDB.npcList[2], "Fedfennel", "the next one is restored")
+
 done("test_macros_login")

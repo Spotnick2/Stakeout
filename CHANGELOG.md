@@ -7,6 +7,9 @@
 - A name removed, or a list cleared, in the first moments after login no longer comes back when the character
   macros finish loading, and a `/stakeout macro off` typed then stays off (#110). Until they load, `macro off`
   says it will delete the Stakeout List macros once they have, as `macro on` already did.
+- A watch-list name holding a line break or another control character is refused when added, with a message,
+  and the other names in the same paste are kept (#124). One already in a saved list is left out of the macro
+  backup and the export, so each backup macro stays its marker and one add line, and every other name comes back.
 
 ## v2.8.1 - 2026-12-06
 

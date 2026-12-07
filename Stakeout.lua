@@ -1646,13 +1646,23 @@ local function ParseNames(text)
     return names
 end
 
+-- A name the watch list takes and writes out (#124): one that fits a
+-- /targetexact line as it is (MacroSafeName: no longer than NAME_MAX, no
+-- control character, so no line break that would start a second macro
+-- command), and no ";", which would split it in two when its add line is read
+-- back. Accents and other punctuation are fine.
+local function ListableName(name)
+    return MacroSafeName(name) and not name:find(";", 1, true)
+end
+
 local function ExportLines(list, maxLen)
     maxLen = maxLen or MACRO_LINE_MAX
     local lines, current = {}, nil
     for _, name in ipairs(list) do
-        -- A longer name can't fit a line at all. AddNames refuses them; this
-        -- covers lists that arrive another way (a macro, SavedVariables).
-        if #name <= NAME_MAX then
+        -- A name that can't be written as it is gets left out, alone. AddNames
+        -- refuses them; this covers lists that arrive another way (an older
+        -- SavedVariables file).
+        if ListableName(name) then
             local candidate = current and (current .. "; " .. name) or (EXPORT_PREFIX .. name)
             if current and #candidate > maxLen then
                 lines[#lines + 1] = current
@@ -1775,7 +1785,7 @@ local function MergeMacroNames(filter)
                     if rest then
                         for _, n in ipairs(ParseNames(rest)) do
                             local dropped = filter and (early.cleared or early.removed[Fold(n)])
-                            if #n <= NAME_MAX and not dropped and AddNPC(n) then
+                            if ListableName(n) and not dropped and AddNPC(n) then
                                 added = added + 1
                             end
                         end
@@ -1920,8 +1930,14 @@ end
 local function AddNames(text)
     local added, already = {}, {}
     for _, name in ipairs(ParseNames(text)) do
+        -- A refused name is shown on one line: control characters become
+        -- spaces (one byte for one, so Clip still cuts whole characters).
         if #name > NAME_MAX then
-            Print("|cffff6666Too long to be an NPC name (over %d characters):|r %s...", NAME_MAX, Clip(name, 40))
+            Print("|cffff6666Too long to be an NPC name (over %d characters):|r %s...", NAME_MAX,
+                Clip((name:gsub("%c", " ")), 40))
+        elseif not ListableName(name) then
+            Print("|cffff6666Not an NPC name (it holds a line break or another control character):|r %s",
+                Clip((name:gsub("%c", " ")), 40))
         elseif AddNPC(name) then
             added[#added + 1] = name
         else
