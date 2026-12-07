@@ -1930,10 +1930,12 @@ end
 local function AddNames(text)
     local added, already = {}, {}
     for _, name in ipairs(ParseNames(text)) do
+        -- A refused name is shown on one line: control characters become
+        -- spaces (one byte for one, so Clip still cuts whole characters).
         if #name > NAME_MAX then
-            Print("|cffff6666Too long to be an NPC name (over %d characters):|r %s...", NAME_MAX, Clip(name, 40))
+            Print("|cffff6666Too long to be an NPC name (over %d characters):|r %s...", NAME_MAX,
+                Clip((name:gsub("%c", " ")), 40))
         elseif not ListableName(name) then
-            -- Shown on one line: the control characters become spaces.
             Print("|cffff6666Not an NPC name (it holds a line break or another control character):|r %s",
                 Clip((name:gsub("%c", " ")), 40))
         elseif AddNPC(name) then

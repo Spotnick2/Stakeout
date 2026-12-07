@@ -381,6 +381,16 @@ eq(StakeoutDB.npcList[2], "\195\137lise", "accents included")
 check(WoW.chatText():find("Not an NPC name", 1, true), "the others are refused with a message")
 check(WoW.chatText():find("Bad Name", 1, true), "showing the name on one line")
 check(not WoW.chatText():find("Bad\nName", 1, true), "never with its line break")
+-- Codex on #126: an over-long entry with an early line break is refused as
+-- too long, and shown on one line as well.
+WoW.chat = {}
+SlashCmdList.STAKEOUT("add Long\nStart " .. string.rep("x", 120) .. "; Fedfennel")
+eq(StakeoutDB.npcList[3], "Fedfennel", "the valid name beside it is added")
+check(WoW.chatText():find("Too long", 1, true), "the long one is refused as too long")
+check(WoW.chatText():find("Long Start", 1, true), "shown on one line")
+for _, msg in ipairs(WoW.chat) do
+    check(not msg:find("%c"), "no control character reaches a chat message: " .. msg:gsub("%c", "?"))
+end
 
 -- A macro line holding a control character (a hand-edited backup) restores
 -- the rest of its names.
