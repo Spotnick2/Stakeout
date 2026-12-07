@@ -233,7 +233,9 @@ local nameRows = {}   -- unfinished monster rows of quests no provider knows: th
 -- QUEST_LOG_UPDATE the opening sends finds one of the two and doesn't open
 -- them again: the second if the hidden quests are read again by ID, the first
 -- if the client can't find them by ID once closed. A quest swapped for another
--- at the same count is neither.
+-- at the same count is neither. QUEST_ACCEPTED ends it: the opening never
+-- sends one, and a quest swapped for the only hidden one gives the same
+-- starting key again (Codex on #128). Turning quests off ends it too.
 -- expandDeferred: one is due but combat put it off, so the fight's end rebuilds.
 local expandedFor = nil   -- { from = key, to = key }
 local expandDeferred = false
@@ -1625,6 +1627,8 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:SetScript("OnEvent", function(_, event)
     -- The fight's end matters only for a header read combat put off (#115).
     if event == "PLAYER_REGEN_ENABLED" and not expandDeferred then return end
+    -- A new quest: it may be under a collapsed header (#115).
+    if event == "QUEST_ACCEPTED" then expandedFor = nil end
     if event == "PLAYER_LOGIN" then
         loggedIn = true
     elseif event == "QUEST_LOG_UPDATE" and loggedIn then

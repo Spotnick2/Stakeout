@@ -380,6 +380,33 @@ WoW.flushTimers()
 plate("nameplate1", { name = "Kolkar Drudge", guid = guid(3119), attackable = true })
 check(shown():find("Kolkar Drudge", 1, true), "another accepted under it, back at the same count: found")
 eq(#WoW.questHeaderCalls, 8, "...by opening the headers again")
+-- The only hidden quest swapped for another: the read before the opening is
+-- the same as the first time, (2, quest 1), so it can't tell them apart; the
+-- whole read between, or the accept, ends the guard (Codex on #128).
+local function soleLog()
+    return {
+        { header = true, title = "Durotar", sortKey = 1 },
+        { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } },
+        { header = true, title = "The Barrens", sortKey = 2, collapsed = true },
+        { questID = 2, title = "Quilboar", rows = { row("monster", "0/6 Razormane Quilboar slain") } },
+    }
+end
+for _, together in ipairs({ false, true }) do
+    local what = together and "in one rebuild" or "a rebuild apart"
+    clean()
+    local logO = soleLog()
+    coldStart(logO)
+    eq(#WoW.questHeaderCalls, 2, "sole hidden quest (" .. what .. "): opened once")
+    table.remove(logO, 4)
+    WoW.fire("QUEST_REMOVED", 2)
+    if not together then WoW.flushTimers() end
+    logO[4] = { questID = 6, title = "Kolkar", rows = { row("monster", "0/6 Kolkar Drudge slain") } }
+    WoW.fire("QUEST_ACCEPTED", 6)
+    WoW.flushTimers()
+    plate("nameplate1", { name = "Kolkar Drudge", guid = guid(3119), attackable = true })
+    eq(shown(), "Kolkar Drudge", "...swapped for another under it, " .. what .. ": found")
+    eq(#WoW.questHeaderCalls, 4, "...by opening the header again")
+end
 -- In combat nothing is opened; the fight's end alone rebuilds and does.
 clean()
 StakeoutDB.questMutes = {}
