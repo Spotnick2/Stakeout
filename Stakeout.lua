@@ -1419,9 +1419,12 @@ local LINGER = 10
 -- re-arms it at once.
 local REARM = 60
 
--- GUID -> name for every watched NPC seen this session. Outlives the entry,
--- so a UNIT_DIED that arrives after the plate is gone still re-arms the alert.
-local seenGUIDs = {}
+-- [name] = the GUIDs of its last ended detection, while its quiet runs: a
+-- UNIT_DIED for one, arriving after the plate is gone, still re-arms the alert
+-- at once. Only that detection's (#113): an older spawn's death can't cut a
+-- newer one's quiet: the next detection's end replaces them. Dropped when the
+-- quiet ends, and on remove, clear and reset.
+local quietGuids = {}
 
 -- announced[name]: nil = armed; a number = quiet until that time; true = the
 -- alert for the current detection has played.
@@ -1450,7 +1453,9 @@ end
 local function EndDetection(name)
     local entry = detected[name]
     detected[name] = nil
-    announced[name] = not (entry and entry.sawDeath) and (GetTime() + REARM) or nil
+    local quiet = not (entry and entry.sawDeath)
+    announced[name] = quiet and (GetTime() + REARM) or nil
+    quietGuids[name] = quiet and entry and next(entry.guids) and entry.guids or nil
 end
 
 local function Sighted(name, guid, unit, isPlate)
@@ -1460,10 +1465,7 @@ local function Sighted(name, guid, unit, isPlate)
         entry = { plates = {}, guids = {} }
         detected[name] = entry
     end
-    if guid then
-        entry.guids[guid] = true
-        seenGUIDs[guid] = name
-    end
+    if guid then entry.guids[guid] = true end
     if isPlate then entry.plates[unit] = guid or true end
     entry.unitId = unit
     entry.lastSeen = GetTime()
@@ -1515,8 +1517,19 @@ local function Sweep()
     local now, changed = GetTime(), false
     for name, entry in pairs(detected) do
         local hadPlates = next(entry.plates) ~= nil
-        for token in pairs(entry.plates) do
-            if ReadNPC(token) ~= name then entry.plates[token] = nil end
+        for token, held in pairs(entry.plates) do
+            local seen, guid = ReadNPC(token)
+            if seen ~= name then
+                entry.plates[token] = nil
+            elseif guid ~= held then
+                -- The token shows another spawn of this name (a plate reused
+                -- without a removal, #114): it holds that one now, so a late
+                -- death of the old one can't take this live plate away. An
+                -- unreadable GUID holds `true`: not known to be the old one.
+                -- Same detection, so no new alert.
+                entry.plates[token] = guid or true
+                if guid then entry.guids[guid] = true end
+            end
         end
         if hadPlates and not next(entry.plates) then entry.lastSeen = 0 end
         if not next(entry.plates) then
@@ -1527,6 +1540,11 @@ local function Sweep()
                 changed = true
             end
         end
+    end
+    -- A quiet that ran out: those GUIDs can't affect an alert any more.
+    for name in pairs(quietGuids) do
+        local quiet = announced[name]
+        if type(quiet) ~= "number" or now >= quiet then quietGuids[name] = nil end
     end
     if changed then RefreshTargetFrame() end
 end
@@ -1549,12 +1567,13 @@ end
 local function UnitDied(guid)
     -- IsSecret first: comparing a secret, even to nil, throws.
     if IsSecret(guid) or guid == nil then return end
-    -- A watched NPC died, whether or not it is still detected: its respawn
-    -- should alert.
-    local diedName = seenGUIDs[guid]
-    if diedName then
-        seenGUIDs[guid] = nil
-        if not detected[diedName] then announced[diedName] = nil end
+    -- A watched NPC whose detection just ended died: its respawn should
+    -- alert, so the quiet ends now.
+    for name, guids in pairs(quietGuids) do
+        if guids[guid] then
+            quietGuids[name] = nil
+            if not detected[name] then announced[name] = nil end
+        end
     end
     local changed = false
     for name, entry in pairs(detected) do
@@ -1597,15 +1616,18 @@ local function ForgetNPC(name)
     end
     -- And the GUIDs it saw: a late UNIT_DIED for one would otherwise re-arm
     -- the alert of the next watch of that name (Codex on #86).
-    for guid, seen in pairs(seenGUIDs) do
-        if Fold(seen) == key then seenGUIDs[guid] = nil end
+    for seen in pairs(quietGuids) do
+        if Fold(seen) == key then quietGuids[seen] = nil end
     end
     RefreshTargetFrame()
 end
 
+-- Reset and clear: the identities go with the detections, before the rescan
+-- (#113).
 local function ResetDetections()
     wipe(detected)
     wipe(announced)
+    wipe(quietGuids)
     RefreshTargetFrame()
     Rescan()
 end
@@ -2979,9 +3001,11 @@ ns.core = {
     -- Whether the watch list's current detection already alerted for this
     -- unit (Sighted's alertedGuids): one NPC targeted, then plated, alerts once.
     WatchAlerted = function(guid)
-        local name = guid and seenGUIDs[guid]
-        local entry = name and detected[name]
-        return entry ~= nil and entry.alertedGuids ~= nil and entry.alertedGuids[guid] == true
+        if IsSecret(guid) or guid == nil then return false end
+        for _, entry in pairs(detected) do
+            if entry.alertedGuids and entry.alertedGuids[guid] then return true end
+        end
+        return false
     end,
     BUTTON_ICONS = BUTTON_ICONS, MARKER_ICONS = MARKER_ICONS, MARKER_NAMES = MARKER_NAMES,
 }
@@ -2994,7 +3018,7 @@ Stakeout._test = {
     ReadNPC = ReadNPC, CheckUnit = CheckUnit, PlateRemoved = PlateRemoved,
     UnitDied = UnitDied, Sweep = Sweep, ParseNames = ParseNames, ExportLines = ExportLines,
     AddNames = AddNames, RefreshTargetFrame = RefreshTargetFrame, OnCombatEnd = OnCombatEnd,
-    REARM = REARM, seenGUIDs = seenGUIDs,
+    REARM = REARM, quietGuids = quietGuids,
     NAME_MAX = NAME_MAX, MACRO_NAMES = MACRO_NAMES, MACRO_EMPTY = MACRO_EMPTY, MACRO_MARK = MACRO_MARK, SetMacroMode = SetMacroMode,
     macroMode = function() return macroMode end,
     CreateConfigFrame = CreateConfigFrame, ShowExport = ShowExport,

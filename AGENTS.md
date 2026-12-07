@@ -145,6 +145,10 @@ decision on #85: no cleanup code). Never reuse the name `lastBuild` for somethin
   buttons never have the line.
 - **No combat log.** Registering `COMBAT_LOG_EVENT_UNFILTERED` is forbidden (returns `false` and raises a
   forbidden action), and there is no reader. Deaths come from the **`UNIT_DIED`** event (payload: GUID).
+  A detection holds the GUIDs it saw, and each plate token the GUID it shows now: the sweep moves a token reused
+  by a same-name spawn to the new GUID (`true` when unreadable), so the old one's late death can't take the plate
+  (#114, as Quests.lua's tick does). Once a detection ends, its GUIDs stay only for its quiet (`quietGuids`): a
+  late death of one re-arms at once, an older spawn's can't cut a newer detection's quiet (#113).
 - **SavedVariables load back since 70009** (PORTING-TBC-TO-FOREVER.md; on earlier builds they were written but
   never read, per-character included). `svLoadCheck` still checks it at every login, and the settings notice says
   so if a load ever fails; the macro backup keeps the list. Test persistence only with a **full client exit**,
