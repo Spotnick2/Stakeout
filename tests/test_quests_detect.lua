@@ -279,6 +279,68 @@ eq(shown(), "Pygmy Surf Crawler", "back in the shown rows: its button returns")
 WoW.questLog = {}
 Q.Rebuild()
 eq(shown(), "", "a whole read without the quest: it goes")
+
+-- #112: a same-name creature whose plain GUID names another NPC ID is not the
+-- quest's. Hunt off, only A (3247) wanted.
+clean()
+ns.questData = provider
+data.objectives[50] = { { kind = "creature", id = 3247, name = "Bloodtalon Matriarch" } }
+data.names[3247] = "Bloodtalon Matriarch"
+WoW.questLog = { { questID = 50, title = "Matriarch", rows = { row("monster", "0/1 Bloodtalon Matriarch slain") } } }
+Q.Rebuild()
+plate("nameplate1", { name = "Bloodtalon Matriarch", guid = guid(3247, "1"), attackable = true })
+eq(shown(), "Bloodtalon Matriarch", "A itself: its button")
+check(Q.ToggleAlert("Bloodtalon Matriarch"), "...and its alert armed")
+WoW.units.nameplate1 = nil
+WoW.fire("UNIT_DIED", guid(3247, "1"))
+WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+WoW.advance(ns.core.LINGER + 1)
+Q.Tick()
+eq(shown(), "", "A died: no button")
+WoW.chat = {}
+plate("nameplate2", { name = "Bloodtalon Matriarch", guid = guid(9999, "1"), attackable = true })
+eq(shown(), "", "#112: same-name B, its GUID naming NPC 9999: no button for A")
+check(not WoW.chatText():find("Detected:", 1, true), "...and no alert")
+Q.Tick()
+eq(shown(), "", "the next tick agrees")
+plate("nameplate3", { name = "Bloodtalon Matriarch", guid = guid(3247, "2"), attackable = true })
+eq(shown(), "Bloodtalon Matriarch", "A's respawn: the button")
+check(WoW.chatText():find("Detected: Bloodtalon Matriarch", 1, true), "...and the alert")
+-- With B's GUID unreadable, the name decides, as before.
+WoW.units.nameplate3 = nil
+WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate3")
+WoW.advance(ns.core.LINGER + 1)
+Q.Tick()
+plate("nameplate4", { name = "Bloodtalon Matriarch", secretGuid = true, attackable = true })
+eq(shown(), "Bloodtalon Matriarch", "an unreadable GUID: matched by the name")
+Q.ToggleAlert("Bloodtalon Matriarch")
+WoW.units.nameplate4 = nil
+WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
+
+-- #115: a header collapsed before the first read. On Forever it hides nothing
+-- (FOREVER-PROBE.md §12 `headers`): quest targets turned on cold find the
+-- quests under it as listed, open no header, and the read is whole.
+clean()
+Q.SetEnabled(false)                            -- forgets the last read
+local log115 = {
+    { header = true, title = "Durotar", sortKey = 1 },
+    { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } },
+    { header = true, title = "The Barrens", sortKey = 2, collapsed = true },
+    { questID = 3, title = "Quilboar", rows = { row("monster", "0/6 Razormane Quilboar slain") } },
+}
+WoW.questLog, WoW.questHeaderCalls = log115, {}
+StakeoutDB.questMutes = { q77 = true }
+Q.SetEnabled(true)
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
+plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
+eq(shown(), "Razormane Quilboar", "#115: a quest under a header collapsed before the first read is found")
+eq(#WoW.questHeaderCalls, 0, "...and no header is opened or closed")
+eq(log115[3].collapsed, true, "...so the player's header stays collapsed")
+eq(StakeoutDB.questMutes.q77, nil, "the read is whole: a mute for a quest no longer in the log is pruned")
+WoW.questLog, WoW.questHeaderCalls = {}, nil
+Q.Rebuild()
+
 -- A stale token (a missed removal, a reused plate) is dropped by the tick.
 clean()
 WoW.questLog = { { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } } }

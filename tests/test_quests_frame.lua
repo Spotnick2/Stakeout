@@ -256,6 +256,39 @@ eq(order(), "Mob M,Mob N,Mob O,Aardvark", "a new one goes after the incumbents")
 WoW.fire("UNIT_DIED", guid(102))
 eq(order(), "Mob M,Mob N,Aardvark", "one leaves: the others keep their order")
 
+-- #119: a shared target picked for one objective serves another, which then
+-- needs no pick of its own this round. Six single objectives, then A wants
+-- Shared, B wants Amber or Shared, C wants Zebra; all visible, none incumbent.
+clean()
+do
+    local rows, objs = {}, {}
+    local function objective(i, root, ids)
+        rows[i] = row("monster", "0/9 " .. root .. " slain")
+        objs[i] = { kind = "killcredit", id = ids[1], name = root, ids = ids }
+    end
+    for i = 1, 6 do
+        data.names[400 + i] = "Single " .. i
+        objective(i, "Single " .. i, { 400 + i })
+    end
+    data.names[500], data.names[501], data.names[502] = "Shared", "Amber", "Zebra"
+    objective(7, "Alpha", { 500 })
+    objective(8, "Beta", { 501, 500 })
+    objective(9, "Gamma", { 502 })
+    WoW.questLog = { { questID = 9, title = "Shared", rows = rows } }
+    data.objectives[9] = objs
+end
+Q.Rebuild()
+for i = 1, 6 do see("Single " .. i, 400 + i) end
+see("Shared", 500); see("Amber", 501); see("Zebra", 502)
+for k in pairs(QT.lastShown()) do QT.lastShown()[k] = nil end   -- no incumbents
+T.RefreshTargetFrame()
+local picks = {}
+for _, b in ipairs(T.buttons) do if b._shown then picks[b.npcName] = true end end
+eq(count(), 8, "eight slots")
+check(picks.Shared and picks.Zebra, "#119: Shared serves A and B, so C's Zebra gets the last slot")
+check(not picks.Amber, "...not B's Amber, which B no longer needs this round")
+for i = 1, 6 do check(picks["Single " .. i], "single objective " .. i .. " keeps its slot") end
+
 ------------------------------------------------------------
 -- Events: registered, coalesced into one rebuild 0.2 s later
 ------------------------------------------------------------

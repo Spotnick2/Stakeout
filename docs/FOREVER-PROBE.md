@@ -198,6 +198,7 @@ What the quest buttons rely on, measured by `/fp so` (`Tools/StakeoutProbe`), Qu
 | `/fp steps so corpse` | which unit `/targetexact` picks with a corpse and live mobs of one name around, and whether `/cleartarget [dead]`, a second `/targetexact`, `/target` or a repeat click reaches a live one | by a quest mob you can kill |
 | `/fp steps so mulgore` | QuestieDB spawns vs where two NPCs stand, in a zone QuestieDB's Era-to-Forever helper re-projects (P3) | Mulgore |
 | `/fp steps so tagged` | #95: `UnitIsTapDenied` (plain or secret) on a mob someone else tagged, an untagged one and one you tagged; whether `/target nameplateN` or `/target [@nameplateN,exists,nodead]` targets that plate's mob; whether an aimed button stays right when the mob is tagged after the aim, or its plate is lost in a fight; plate token stability for 2 minutes; whether `/targetexact` picks the nearer of two live mobs | where several mobs of one quest name are about, ideally with other players (or your other account) |
+| `/fp steps so headers` | #115: whether `ExpandQuestHeader` shows the quests under a collapsed header at once, whether collapsing the same headers from the last row up (keyed by `headerSortKey`, else the title) restores the player's state, what `GetLogIndexForQuestID` answers for a hidden quest, the `QUEST_LOG_UPDATE`s it sends, and whether combat refuses it (measured: a collapsed header hides nothing on Forever) | anywhere, with a quest log header you can collapse |
 
 **Still open:**
 - Whether `/targetexact` reaches a live hostile with no nameplate (not needed for v1).
@@ -384,6 +385,26 @@ Zarlman Two-Moons (3054): player at 46.91, 61.09; nearest spawn 4.5 yd at 46.88,
 - Brave Darksky is a Bloodhoof guard, 58 yd from his single stored point. Converting makes it 201 yd. Guards patrol, so
   his miss doesn't change the conclusion.
 - **Rule confirmed: use QuestieDB's coordinates as stored. Never call `EraToForever` on them.** P3 is closed.
+
+#### `headers` (2026-12-08, 1.60.1.71309, Orgrimmar, level 51, run #976): collapsed quest log headers (#115)
+```
+read:        42 rows, 27 of 27 quests listed; 15 headers, 14 with isCollapsed=true (all but Azshara)
+             rows: 1 H Orgrimmar (collapsed) | 2 Q 81 | 3 Q 4300 | 4 H Azshara | 5 Q 91735 | 6 H Blackrock Depths (collapsed) | 7 Q 4324 | ...
+run:         opened 14, found 27 of 27 (hidden ones: none), headers restored (rows 42 -> 42), keyed by headerSortKey,
+             QUEST_LOG_UPDATE during the run 0, after it 1 in 3 s; refused: none
+in combat:   the same: opened 14, restored, nothing refused (ADDON_ACTION_BLOCKED / _FORBIDDEN: none)
+owner:       the quest log looked as before, the same headers collapsed, after both runs (screenshots, yes)
+```
+- **A collapsed header doesn't hide its quests on Forever.** `GetNumQuestLogEntries()` counts every row and
+  `C_QuestLog.GetInfo(i)` returns the quests under a collapsed header, `isCollapsed = true` on the header row. The
+  Retail behaviour #115 was written against (rows gone until the header is expanded) doesn't hold here.
+- `headerSortKey` is a plain number on every header (zones about 1073741828-1073758415, the class header 536871073).
+- `ExpandQuestHeader(i)` and `CollapseQuestHeader(i)` work, in combat too, and the probe's restore (from the last row
+  up, by `headerSortKey`) put the player's state back. They send no `QUEST_LOG_UPDATE` during the call, one after it.
+- **What it means for Stakeout:** `ReadLog`'s read is whole on this client. The header-opening read written for
+  #115 was dropped from #128 before it merged, since it could never run here; the probe and its test stay. The
+  test stub's quest log matches this: a collapsed header hides nothing unless a test asks it to.
+- Not measured (no hidden quest to ask about): `GetLogIndexForQuestID` for a quest under a collapsed header.
 
 ### 13. The look (#28)
 

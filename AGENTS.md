@@ -78,6 +78,16 @@ and the combat log. See below. Don't reintroduce them.
   It only fills the slots the others leave. Map-wide (v2.6.0) filled every slot with mobs a click couldn't reach; the
   radius is the friendly reach measured in `range` (§12), since a hostile's with no plate is still unmeasured.
   Mobs get no NEAR: reaching a live hostile with no plate is unmeasured (FOREVER-PROBE.md §12, `hostile`).
+  - **Matching:** a plain GUID's NPC ID decides over the name. A same-name creature with another ID is not the
+    member (#112), in `Match` as in the tick's `Shows`; only an unreadable GUID falls back to the name. A member's
+    new name with no tier change (a plate named after "Unknown") still refreshes its button and macros (#111).
+  - **The log:** on Forever (71309) a collapsed header hides nothing: `GetInfo` lists every quest, so the read is
+    whole (FOREVER-PROBE.md §12, `headers`), and the addon never opens or closes a header. A read short of the
+    log's count is still kept as partial (#45): a quest the last read had is read again by ID, and no mute is
+    pruned. Opening the headers for a read (#115) was written and dropped: it can't run on this client, and a
+    shortfall it can't fix would have opened the player's headers for nothing.
+  - **The cap of eight** (`Select`): in a round, an objective a pick already serves (a target it shares) takes no
+    slot of its own (#119).
 - `QuestieData.lua`: the provider (#68), from `LibQuestieDB` when it's loaded and `RequireContract(4)` holds;
   nothing is set otherwise. Objectives in Questie's own order (`QuestieDB.lua`'s `ObjectiveData`: groups in
   order, `ObjectiveFirst` inserted at the front one at a time), unit objectives only. Spawns through ZoneDB's

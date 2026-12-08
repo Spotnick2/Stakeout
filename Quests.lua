@@ -318,6 +318,9 @@ local function Hold(m, token, guid, name)
     -- An armed alert follows the member through a new spelling: checked by
     -- the name it had until now (#94).
     NoteAlertName(m, name)
+    -- A new name with no tier change (a plate named after "Unknown", #111)
+    -- still changes the button's text and its /targetexact macros.
+    if name ~= NameOf(m) then dirty = true end
     m.observed = name
     m.unit = token
     m.lastSeen = GetTime()
@@ -1049,7 +1052,12 @@ local function Match(unit, name, guid)
     if m then
         found[m] = true
     elseif byName[name] then
-        for _, bm in ipairs(byName[name]) do found[bm] = true end
+        -- A readable ID that isn't the member's is another creature with the
+        -- same name: not it (#112), as Shows says on the next tick. With no
+        -- readable ID the name decides.
+        for _, bm in ipairs(byName[name]) do
+            if not (id and bm.npcId and bm.npcId ~= id) then found[bm] = true end
+        end
     end
     local refs = NameRefs(name)
     if #refs > 0 then
@@ -1276,7 +1284,16 @@ local function Select(candidates)
             for _, d in ipairs(due) do
                 if #chosen >= QUEST_MAX then break end
                 -- Two objectives can share their next target: picked once.
-                if not picked[d.nt] then take(d.nt) end
+                -- And a pick earlier in this round may already serve this
+                -- objective (a target it shares with another): then it needs
+                -- none this round, and the slot goes to the next (#119).
+                if not picked[d.nt] then
+                    local served = 0
+                    for _, nt in ipairs(d.o.list) do
+                        if picked[nt] then served = served + 1 end
+                    end
+                    if served < round then take(d.nt) end
+                end
             end
         end
         tsort(others, Prefer)
