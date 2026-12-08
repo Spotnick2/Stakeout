@@ -20,6 +20,11 @@
   turned off, hovering no longer runs range checks for it.
 - The distance no longer reads "over N yd" when a range check that answered before can't be read any more; it
   says nothing instead, unless other checks still answer (#120).
+- A character's first login no longer blames a Blizzard bug for not reloading its settings. With no saved
+  settings and no macro backup, Stakeout now says only that none were found, and how to keep the list in a macro
+  (#118).
+- The description in the AddOns list now says what the clicks do: the left click targets and marks (marking can be
+  turned off), the right click only targets (#117).
 - Quest targets (experimental):
   - A quest mob first seen as "Unknown" gets its real name on its button and in its targeting macros as soon as
     the game names it, or when combat ends (#111).

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Stakeout
-## Notes: Watch a list of NPCs via nameplates, target and mouseover. Click a button to target one; right-click to mark it. WoW: Forever.
+## Notes: Watch a list of NPCs via nameplates, target and mouseover. Left-click a button to target and mark one (marking can be turned off); right-click only targets. WoW: Forever.
 ## Author: Spotnick
 ## Version: @project-version@
 ## SavedVariablesPerCharacter: StakeoutDB

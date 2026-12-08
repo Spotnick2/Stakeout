@@ -45,7 +45,7 @@ local defaultsBlock = source:match("local defaults = (%b{})")
 check(defaultsBlock and not defaultsBlock:find("svLoadCheck"), "svLoadCheck is not in the defaults")
 
 ------------------------------------------------------------
--- Fresh session (what this client always gives): notice + defaults
+-- A first login (no saved file, no macro backup): notice + defaults
 ------------------------------------------------------------
 local T = WoW.loadAddon()
 eq(T.settingsLoaded(), false, "nothing came back from disk")
@@ -65,7 +65,15 @@ eq(WoW.ns.core.SetQuestMute(818, true), false, "...and a number")
 eq(WoW.ns.core.PruneQuestMutes({ [1] = true }), 2, "pruning drops both mutes of a quest that left")
 eq(next(StakeoutDB.questMutes), nil, "...leaving none")
 WoW.flushTimers()   -- no macros at all: the notice waits for the fallback timer
-check(WoW.chatText():find("doesn't reload saved settings", 1, true), "the settings bug is said at login")
+check(WoW.chatText():find("No saved settings for this character, so Stakeout started from its defaults.", 1, true)
+    and WoW.chatText():find("/stakeout macro on", 1, true), "a first login: no saved settings said, and the backup offered")
+-- #118: the same absence is a new character's first login, so nothing is
+-- blamed on the client.
+for _, blame in ipairs({ "Blizzard", "bug", "beta", "doesn't reload" }) do
+    check(not WoW.chatText():find(blame, 1, true), "#118: the first-login notice doesn't say " .. blame)
+end
+local noticeAt = select(2, WoW.chatText():gsub("No saved settings", ""))
+eq(noticeAt, 1, "...said once")
 check(not WoW.chatText():find("Tested on client build", 1, true), "no build note on the measured build")
 
 -- The default list is a copy, not the defaults table itself.

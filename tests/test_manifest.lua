@@ -31,6 +31,14 @@ eq(H.directive("Interface"), "16001",
     "WoW: Forever 1.60.1 is interface 16001 - the %d%02d%02d form, not the transposed 11601 "
     .. "that circulates in the wild")
 
+-- The AddOns list's description says what the clicks do (#117): the left
+-- click targets and marks (marking is optional), the right click only
+-- targets. The watch buttons' macros are the reference (test_detection).
+local notes = H.directive("Notes") or ""
+check(notes:find("Left-click a button to target and mark one (marking can be turned off); right-click only targets.",
+    1, true), "#117: the Notes say what each click does: " .. notes)
+check(not notes:find("right-click to mark", 1, true), "#117: ...never that the right click marks")
+
 eq(H.directive("Version"), "@project-version@",
     "the packager substitutes @project-version@; deploy.ps1 rewrites it to 'dev' in the deployed copy only")
 
