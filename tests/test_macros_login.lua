@@ -271,6 +271,27 @@ check(WoW.chatText():find("were deleted", 1, true), "the deletion is confirmed w
 SlashCmdList.STAKEOUT("add Gruff Swiftbite")
 eq(WoW.macroCount("Stakeout List"), 1, "with macro mode off, a later edit writes no macro")
 
+-- The same with no saved settings (no sentinel, Codex on #130): the backup's
+-- names are merged and said, and no "no saved settings" notice follows them.
+fresh()
+local NS = WoW.loadAddon()
+SlashCmdList.STAKEOUT("macro off")
+WoW.chat = {}
+macrosArrive("Mother Fang; Fedfennel")
+WoW.flushTimers()
+eq(NS.macroMode(), false, "#118: no sentinel, macro off queued: the backup isn't adopted")
+check(listed("Mother Fang") and WoW.chatText():find("Restored 2 NPCs", 1, true), "...its names are merged and said")
+check(not WoW.chatText():find("No saved settings", 1, true), "...and no settings notice follows: " .. WoW.chatText())
+-- No saved settings and no backup, a name added before the fallback: the
+-- notice says what happened without claiming an empty list.
+fresh()
+WoW.loadAddon()
+SlashCmdList.STAKEOUT("add Gruff Swiftbite")
+WoW.chat = {}
+WoW.flushTimers()
+check(WoW.chatText():find("No saved settings for this character", 1, true), "#118: no backup: the notice")
+check(not WoW.chatText():find("empty", 1, true), "...with no claim that the list is empty: " .. WoW.chatText())
+
 -- On, then off: off wins. Off, then on: on wins.
 local OO = lateLogin({})
 SlashCmdList.STAKEOUT("macro on")

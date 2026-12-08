@@ -65,7 +65,7 @@ eq(WoW.ns.core.SetQuestMute(818, true), false, "...and a number")
 eq(WoW.ns.core.PruneQuestMutes({ [1] = true }), 2, "pruning drops both mutes of a quest that left")
 eq(next(StakeoutDB.questMutes), nil, "...leaving none")
 WoW.flushTimers()   -- no macros at all: the notice waits for the fallback timer
-check(WoW.chatText():find("No saved settings for this character, so the watch list starts empty.", 1, true)
+check(WoW.chatText():find("No saved settings for this character, so Stakeout started from its defaults.", 1, true)
     and WoW.chatText():find("/stakeout macro on", 1, true), "a first login: no saved settings said, and the backup offered")
 -- #118: the same absence is a new character's first login, so nothing is
 -- blamed on the client.

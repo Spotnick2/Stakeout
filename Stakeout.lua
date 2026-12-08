@@ -2777,14 +2777,17 @@ end
 -- in answer would race it. No saved settings is a character's first login as
 -- much as a file that didn't load, and nothing here tells the two apart
 -- (#118): the notice says what is so, blames nothing, and offers the backup.
+-- Not after a macro backup was found, even with a `macro off` queued that
+-- doesn't adopt it (its names were merged), and with no claim that the list
+-- is empty: names may have been added since login (Codex on #130).
 local settingsNoticeShown = false
 local function ShowSettingsNotice()
     if settingsNoticeShown then return end
     settingsNoticeShown = true
-    if settingsLoaded or macroMode then return end
-    Print("|cffffcc00No saved settings for this character, so the watch list starts empty.|r Type " ..
-        "|cff00ff00/stakeout macro on|r to also keep it in a character macro, which brings it back " ..
-        "at every login.")
+    if settingsLoaded or macroMode or macrosRestored then return end
+    Print("|cffffcc00No saved settings for this character, so Stakeout started from its defaults.|r " ..
+        "Type |cff00ff00/stakeout macro on|r to also keep your watch list in a character macro, which " ..
+        "brings it back at every login.")
 end
 
 -- The macros are loaded (or, for a player with none, 15 s have passed): adopt
