@@ -15,16 +15,17 @@ on:
     tags: ['v*']
   pull_request:
   # Publish an existing tag again where it failed. Run it from main: `check`
-  # builds the tag's tree, notes included.
+  # builds the tag's tree, notes included, and checks the zip against that
+  # tree's own contents (#122). `none` only builds and checks it.
   workflow_dispatch:
     inputs:
       tag:
         description: Existing tag to build and publish (e.g. v1.2.0)
         required: true
       publish:
-        description: Where to publish it
+        description: Where to publish it (none = check only)
         type: choice
-        options: [both, github, wago]
+        options: [both, github, wago, none]
         default: both
 
 permissions:
@@ -102,11 +103,15 @@ jobs:
         with:
           args: -d
 
-      # Players get exactly the TOC, our LICENSE, the six alert sounds, the Lua it loads, and under
+      # Players get exactly the TOC, our LICENSE, the files in Media/, the Lua it loads, and under
       # Libs/LibGlass-1.0 exactly what the library ships: its XML, every file
       # the XML loads, LICENSE and Media/*.tga. Anything else in the zip means
       # .pkgmeta's ignore list missed something (tests, tools, notes). The
       # version is substituted: no @project-version@ left in the TOC.
+      # All of it from the checked-out tree, so a manual run of an older tag
+      # is held to what that tag shipped (v2.7.0 had no Media/, #122). Each
+      # sound the shipped Lua names (MEDIA .. "X.ogg") must be in the zip too,
+      # so a sound dropped from the tree but still played fails as well.
       - name: The package is exactly the addon and its library
         run: |
           zip=$(ls .release/*.zip | head -1)
@@ -115,8 +120,9 @@ jobs:
           {
             echo Stakeout/Stakeout.toc
             echo Stakeout/LICENSE
-            # The alert sounds, by name: a file missing from the zip fails.
-            for s in Sonar RadarBlip DeepSea BellChime Notification HudPing; do echo "Stakeout/Media/$s.ogg"; done
+            # The tree's Media/ files (the alert sounds), each by name: a file
+            # missing from the zip fails.
+            git ls-files Media | sed 's|^|Stakeout/|'
             tr -d '\r' < Stakeout.toc | grep -v '^#' | grep -v '^$' | tr '\' '/' | sed 's|^|Stakeout/|'
             echo "$lib/LICENSE"
             # Comments stripped non-greedily (a sed range would swallow the
@@ -131,6 +137,13 @@ jobs:
             echo "the package differs from the addon + library (- missing, + extra)"
             exit 1
           fi
+          src=$(tr -d '\r' < Stakeout.toc | grep -v '^#' | grep '\.lua$' | tr '\' '/')
+          missing=0
+          for s in $(cat $src | grep -o 'MEDIA \.\. "[^"]*"' | sed 's/.*"\(.*\)"/\1/' | sort -u); do
+            test -f "unpacked/Stakeout/Media/$s" || { echo "the Lua plays Media/$s, which the package lacks"; missing=1; }
+          done
+          test "$missing" -eq 0
+          echo "sounds the Lua names: $(cat $src | grep -o 'MEDIA \.\. "[^"]*"' | sort -u | wc -l), all in the package"
           if grep -q '@project-version@' unpacked/Stakeout/Stakeout.toc; then
             echo "the packaged TOC still holds @project-version@"
             exit 1
@@ -196,7 +209,7 @@ jobs:
     needs: check
     if: >-
       (github.event_name == 'push' && github.ref_type == 'tag') ||
-      (github.event_name == 'workflow_dispatch' && inputs.publish != 'wago')
+      (github.event_name == 'workflow_dispatch' && (inputs.publish == 'both' || inputs.publish == 'github'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -246,7 +259,7 @@ jobs:
     needs: check
     if: >-
       (github.event_name == 'push' && github.ref_type == 'tag') ||
-      (github.event_name == 'workflow_dispatch' && inputs.publish != 'github')
+      (github.event_name == 'workflow_dispatch' && (inputs.publish == 'both' || inputs.publish == 'wago'))
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
