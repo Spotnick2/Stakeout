@@ -234,6 +234,23 @@ StakeoutDB.showDistance = true
 T.RefreshTargetFrame()
 check(rare.dist._shown, "Distance on: the button shows one")
 eq(rare.dist._text, "30", "...short, on an icon")
+-- #116: the tooltip's distance off: hovering asks no range check for it,
+-- and the button's own distance still shows.
+StakeoutDB.tipDistance = false
+local asked, realGet = 0, ns.range.Get
+ns.range.Get = function(...) asked = asked + 1 return realGet(...) end
+rare._scripts.OnEnter(rare)
+for _, f in ipairs(WoW.frames) do
+    if f._scripts and f._scripts.OnUpdate and f.button == rare then f._scripts.OnUpdate(f, 0.6) end
+end
+eq(asked, 0, "#116: tooltip distance off: no range check for the tooltip")
+check(not table.concat(GameTooltip._lines or {}, "|"):find("Distance", 1, true), "...and no distance line")
+rare._scripts.OnLeave(rare)
+rare.dist:SetText("")
+L.driver._scripts.OnUpdate(L.driver, 1)
+eq(rare.dist._text, "30", "...the button's own distance still shows")
+check(asked > 0, "...from its own range check")
+ns.range.Get, StakeoutDB.tipDistance = realGet, nil
 -- Kept targeted while a plate comes and goes: from the target (its last
 -- token was the plate, now gone).
 WoW.SetUnit("nameplate1", { name = "Rare Mob", guid = "Creature-0-1-2-3-99-A", plate = true })

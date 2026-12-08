@@ -578,24 +578,36 @@ function L.FillTooltip(tt, s)
     end
 end
 
--- While a button's tooltip is up, the distance is read again twice a second,
--- and the tooltip rebuilt only when it changed. A plain frame, never the
+-- While a button's tooltip is up, what it shows is read again twice a second,
+-- and the tooltip rebuilt only when that changed. A plain frame, never the
 -- protected button: its scripts can't change in combat.
 local tooltipRefresh = CreateFrame("Frame")
 tooltipRefresh:Hide()
 
+-- What a button's tooltip shows now, and a key of it: the distance (only
+-- when the tooltip shows one, so no range checks otherwise), the progress
+-- and click lines, and the alert state (#94, read now: it changes in combat
+-- too). The key changes whenever the tooltip would (#116).
+function L.TipState(btn)
+    local distance = StakeoutDB.tipDistance ~= false and DistanceText(btn) or nil
+    local quests = ns.quests
+    local alertOn = btn.questButton and quests and type(quests.AlertOn) == "function"
+        and quests.AlertOn(btn.npcName) and true or false
+    local s = { name = btn.npcName, friendly = btn.friendly, distance = distance, lines = btn.tooltipLines,
+                clicks = btn.clickLines, quest = btn.questButton, alertOn = alertOn, hunt = btn.hunt }
+    local key = table.concat({ tostring(btn.npcName), tostring(btn.friendly), tostring(distance),
+        table.concat(btn.tooltipLines or {}, "\n"), table.concat(btn.clickLines or {}, "\n"),
+        tostring(btn.questButton), tostring(alertOn), tostring(btn.hunt) }, "\1")
+    return s, key
+end
+
 local function BtnOnEnter(self)
     if self:IsForbidden() or not self.npcName then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    local distance = DistanceText(self)
-    -- #94, read now: the state changes in combat too.
-    local quests = ns.quests
-    local alertOn = self.questButton and quests and type(quests.AlertOn) == "function" and quests.AlertOn(self.npcName)
-    L.FillTooltip(GameTooltip, { name = self.npcName, friendly = self.friendly, distance = distance,
-        lines = self.tooltipLines, clicks = self.clickLines, quest = self.questButton, alertOn = alertOn,
-        hunt = self.hunt })
+    local s, key = L.TipState(self)
+    L.FillTooltip(GameTooltip, s)
     GameTooltip:Show()
-    tooltipRefresh.button, tooltipRefresh.distance, tooltipRefresh.elapsed = self, distance, 0
+    tooltipRefresh.button, tooltipRefresh.key, tooltipRefresh.elapsed = self, key, 0
     tooltipRefresh:Show()
 end
 
@@ -610,12 +622,21 @@ tooltipRefresh:SetScript("OnUpdate", function(f, elapsed)
     if f.elapsed < 0.5 then return end
     f.elapsed = 0
     local btn = f.button
-    if not (btn and btn:IsShown()) then
+    -- Only while the tooltip is still the button's: another addon (or the
+    -- game) may have taken it since.
+    if not (btn and btn:IsShown() and GameTooltip:IsOwned(btn)) then
+        f.button = nil
         f:Hide()
-    elseif DistanceText(btn) ~= f.distance then
+    elseif select(2, L.TipState(btn)) ~= f.key then
         BtnOnEnter(btn)
     end
 end)
+
+-- The hovered button's tooltip, rebuilt now when its state may have changed
+-- (an alert toggled): not at the next half-second.
+function L.RefreshOpenTooltip(btn)
+    if tooltipRefresh.button == btn and btn:IsShown() and GameTooltip:IsOwned(btn) then BtnOnEnter(btn) end
+end
 
 -- #94: a quest button's alert mark, from Quests.lua's state. Region
 -- Show/Hide only, so it runs in combat too: after a toggle, and after the
@@ -666,6 +687,7 @@ local function BtnPostClick(self, button, down)
         Print("%s isn't a quest target any more.", name)
     end
     RefreshAlertMarks()
+    L.RefreshOpenTooltip(self)
 end
 
 -- The watch list shows a button for every detected name.

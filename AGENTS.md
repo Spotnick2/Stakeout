@@ -49,7 +49,8 @@ and the combat log. See below. Don't reintroduce them.
   turns it off, reported as `declined`). Not live: asked once at `ADDON_LOADED`, reported with `live = false`.
 - `Range.lua`: how far a button's NPC is, for its tooltip (#46). Brackets the distance with spell, item and
   interaction range checks (addons can't read other units' positions), from NameplateDistance 0.4.2 (MIT,
-  its notice kept in the file). In combat a friendly unit gets only spell checks.
+  its notice kept in the file). In combat a friendly unit gets only spell checks. A check that answered for a
+  GUID reads its later plain nil as "out of range"; a thrown call or a secret answer tells nothing (#120).
 - `Stakeout.lua`: the addon's core, in labelled sections (defaults and settings, target frame,
   detection, config GUI, events, slash commands). **Its main chunk is at Lua 5.1's 200-local limit**
   (hit in #99): a new top-level `local` fails to load ("main function has more than 200 local variables").

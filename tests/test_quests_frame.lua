@@ -396,4 +396,32 @@ eq(progressWith(3, 8), "3/8", "plain again: the count")
 StakeoutDB.layout = "icons"
 T.RefreshTargetFrame()
 
+------------------------------------------------------------
+-- #121: a rebuild rescans every unit on screen, then redraws the HUD once
+------------------------------------------------------------
+local requests, realRequest = 0, ns.core.RequestFrameRefresh
+ns.core.RequestFrameRefresh = function(...) requests = requests + 1 return realRequest(...) end
+for _, inCombat in ipairs({ false, true }) do
+    local when = inCombat and "in combat" or "out of combat"
+    clean()
+    see("Mob X", 501); see("Mob Y", 502); see("Mob Z", 503)
+    eq(count(), 0, "(plates up before their quest: no buttons)")
+    WoW.combat = inCombat
+    requests = 0
+    killQuest(40, { "Mob W", "Mob X", "Mob Y", "Mob Z" }, 500)
+    Q.Rebuild()
+    eq(requests, 1, "#121: a quest with three of its mobs in sight, " .. when .. ": one HUD refresh")
+    if inCombat then
+        check(T.pendingRefresh(), "...owed to the fight's end")
+        WoW.combat = false
+        WoW.fire("PLAYER_REGEN_ENABLED")
+    end
+    eq(order(), "Mob X,Mob Y,Mob Z", "...with every one of them")
+    requests = 0
+    see("Mob W", 500)
+    eq(requests, 1, "a plate on its own still refreshes at once")
+    eq(count(), 4, "...and its button shows")
+end
+ns.core.RequestFrameRefresh = realRequest
+
 done("test_quests_frame")

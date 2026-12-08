@@ -19,6 +19,8 @@
 --   * a spell answers nothing, not false, once the unit is out of its range,
 --     and nothing too when it can't apply to the unit at all. So a check that
 --     has answered for a unit before reads its nothing as "out of range".
+--     An answer it can't read (a call that throws, a secret) is not that
+--     nothing, and tells nothing (#120).
 --
 -- The item lists, the interaction distances and the approach come from
 -- NameplateDistance 0.4.2 (Range.lua), under this licence:
@@ -100,20 +102,23 @@ local function Plain(v)
 end
 
 -- A check's answer: true, false, or nil when it can't tell. Never errors.
+-- The second value says why a nil: true when the answer couldn't be read (the
+-- call threw, or it was secret), false for the client's own plain nothing.
+-- Only that plain nothing can mean "out of range" (Test, #120).
 local function Ask(func, ...)
     local ok, r = pcall(func, ...)
-    if not ok then return nil end
-    r = Plain(r)
-    if r == nil then return nil end
+    if not ok then return nil, true end
+    if issecretvalue and issecretvalue(r) then return nil, true end
+    if r == nil then return nil, false end
     return r and true or false
 end
 
 local function SpellTest(spellID, unit) return Ask(C_Spell.IsSpellInRange, spellID, unit) end
 
 local function ItemTest(itemID, unit)
-    local r = Ask(C_Item.IsItemInRange, itemID, unit)
+    local r, unread = Ask(C_Item.IsItemInRange, itemID, unit)
     if r ~= nil then knownItems[itemID] = true end
-    return r
+    return r, unread
 end
 
 local function InteractTest(index, unit) return Ask(CheckInteractDistance, unit, index) end
@@ -213,14 +218,16 @@ local function Memory(unit)
     return m
 end
 
--- One check's answer for the unit, its nothing read through the memory.
+-- One check's answer for the unit, its plain nothing read through the
+-- memory. An answer it couldn't read tells nothing, even from a check that
+-- answered before (#120).
 local function Test(check, unit, mem)
-    local r = check.test(check.arg, unit)
+    local r, unread = check.test(check.arg, unit)
     if r ~= nil then
         if mem then mem[check] = true end
         return r
     end
-    if mem and mem[check] then return false end
+    if not unread and mem and mem[check] then return false end
     return nil
 end
 
