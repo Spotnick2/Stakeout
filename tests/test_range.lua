@@ -81,7 +81,33 @@ at("target", 20)
 eq(R.Text("target"), "15-28 yd", "a friendly NPC out of combat: items and interactions too")
 WoW.combat = true
 eq(R.Text("target"), "within 40 yd", "in combat: the heal's 40 yd only, no item or interaction")
+-- #120: the heal has answered for it. An answer that can't be read (secret,
+-- or a call that throws) isn't its plain nothing: no "over 40 yd".
+local realInRange = C_Spell.IsSpellInRange
+C_Spell.IsSpellInRange = function() return WoW.SECRET end
+eq(R.Text("target"), nil, "#120: in combat, the heal's answer secret: no distance, not past its range")
+C_Spell.IsSpellInRange = function() error("unavailable") end
+eq(R.Text("target"), nil, "#120: ...the heal's check throwing: no distance either")
+C_Spell.IsSpellInRange = realInRange
+at("target", 50)
+eq(R.Text("target"), "over 40 yd", "...its plain nothing, once it answered, still means out of its range")
+at("target", 20)
 WoW.combat = false
+-- The same for an enemy: Arcane Shot answered for the Sailor; unreadable now,
+-- the other checks bracket it alone.
+at("nameplate1", 35)
+C_Spell.IsSpellInRange = function() return WoW.SECRET end
+eq(R.Text("nameplate1"), "28-40 yd", "#120: the shot unreadable: no lower bound from it, the others still answer")
+C_Spell.IsSpellInRange = realInRange
+eq(R.Text("nameplate1"), "30-40 yd", "...readable again: its plain nothing is out of its 30 yd")
+-- An item that answered (the 10 yd Bramble) and is unreadable now: no lower
+-- bound from it either.
+at("nameplate1", 12)
+eq(R.Text("nameplate1"), "10-28 yd", "(the Bramble says the Sailor is past its 10 yd)")
+local realItem = C_Item.IsItemInRange
+C_Item.IsItemInRange = function() return WoW.SECRET end
+eq(R.Text("nameplate1"), "8-28 yd", "#120: the items unreadable: the Bramble's 10 yd isn't a lower bound")
+C_Item.IsItemInRange = realItem
 
 ------------------------------------------------------------
 -- A new spell is picked up after SPELLS_CHANGED

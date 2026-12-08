@@ -237,7 +237,8 @@ local lastShown = {}  -- [name] = its place in the last ButtonSpecs: incumbents 
 local alerts = {}     -- { rec, ... }
 local NoteAlertName   -- Hold's hook, defined with the alerts
 local CheckAlerts, ReconcileAlerts   -- Rebuild's, defined with them too
-local suspendAlerts = false   -- while Rebuild rescans: one check at its end
+-- While Rebuild rescans: one alert check and one HUD refresh at its end (#121).
+local rescanning = false
 local suspendedWatch = {}     -- what the watch list announced meanwhile
 
 -- Experimental, and off until the player turns it on (/stakeout quests on).
@@ -283,8 +284,11 @@ local function Touch(m)
     end
 end
 
+-- The HUD redrawn when the buttons may have changed. Not during Rebuild's
+-- rescan: each unit it finds would redraw it before the rest are known, so
+-- dirty waits for the one redraw at its end (#121).
 local function Flush()
-    if dirty then
+    if dirty and not rescanning then
         dirty = false
         C.RequestFrameRefresh()
     end
@@ -743,15 +747,18 @@ function Rebuild()
     -- Units already on screen match the new set now, not at their next event.
     -- The core's watch state is untouched, so a watched unit doesn't alert again.
     -- The alerts are checked once, after the whole rescan: a member forgotten
-    -- above and held again by it never reads as a departure.
-    suspendAlerts = true
-    C.Rescan()
-    suspendAlerts = false
+    -- above and held again by it never reads as a departure. The HUD is
+    -- redrawn once too, with every unit known (#121). An error in the rescan
+    -- still ends it, so no later event is held back; it's raised after.
+    rescanning = true
+    local ok, err = pcall(C.Rescan)
+    rescanning = false
     local watched = suspendedWatch
     suspendedWatch = {}
     CheckAlerts(nil, watched, true)
     dirty = true
     Flush()
+    if not ok then error(err, 0) end
 end
 
 local function ScheduleRebuild()
@@ -919,7 +926,7 @@ end
 -- out of range: no quiet starts (Codex on #99).
 CheckAlerts = function(diedGuid, watchNames, rebuilt)
     if #alerts == 0 then return end
-    if suspendAlerts then
+    if rescanning then
         for n in pairs(watchNames or {}) do suspendedWatch[n] = true end
         return
     end

@@ -696,6 +696,60 @@ bw._scripts.OnEnter(bw)
 check(table.concat(GameTooltip._lines or {}, "|"):find("Alert on", 1, true), "...and says when it's on")
 bw._scripts.OnLeave(bw)
 
+-- #116: the open tooltip follows the alert and the progress with the pointer
+-- still (no distance here, so it never changes), and only while it's ours.
+local function tip() return table.concat(GameTooltip._lines or {}, "|") end
+bw._scripts.OnEnter(bw)
+local refresher
+for _, f in ipairs(WoW.frames) do
+    if f._scripts and f._scripts.OnUpdate and f.button == bw then refresher = f end
+end
+check(refresher and tip():find("Alert on", 1, true), "#116: hovered, the alert on")
+WoW.combat = true
+WoW.fire("PLAYER_REGEN_DISABLED")
+local writes116 = 0
+local realSet116 = getmetatable(bw).__index.SetAttribute
+bw.SetAttribute = function(self, k, v) writes116 = writes116 + 1 return realSet116(self, k, v) end
+shiftRight(bw)
+check(not tip():find("Alert on", 1, true) and tip():find("Shift+right-click: alert when one appears", 1, true),
+    "#116: Shift+right-click while hovered, in combat: the open tooltip offers the alert again at once: " .. tip())
+shiftRight(bw)
+check(tip():find("Alert on", 1, true), "...and says it's on after the next one")
+eq(writes116, 0, "...with no attribute written")
+bw.SetAttribute = nil
+WoW.combat = false
+WoW.fire("PLAYER_REGEN_ENABLED")
+WoW.flushTimers()
+local row116 = WoW.questLog[1].rows[1]
+row116.text, row116.numFulfilled = "1/5 Bloodscalp Warrior slain", 1
+Q.Rebuild()
+WoW.flushTimers()
+check(button("Bloodscalp Warrior") == bw, "(the same button)")
+check(not tip():find("1/5", 1, true), "the count changes: not before the refresh")
+refresher._scripts.OnUpdate(refresher, 0.6)
+check(tip():find("1/5", 1, true), "#116: ...then the new count, the pointer still: " .. tip())
+-- The alert ended elsewhere (not this button's click): the next refresh
+-- shows it.
+Q.ToggleAlert("Bloodscalp Warrior")
+refresher._scripts.OnUpdate(refresher, 0.6)
+check(not tip():find("Alert on", 1, true), "#116: an alert turned off elsewhere: the open tooltip follows")
+Q.ToggleAlert("Bloodscalp Warrior")
+refresher._scripts.OnUpdate(refresher, 0.6)
+check(tip():find("Alert on", 1, true), "...and on again")
+-- Another frame takes the tooltip: left alone, and the refresh stops.
+local other116 = CreateFrame("Frame")
+GameTooltip:SetOwner(other116, "ANCHOR_CURSOR")
+GameTooltip:AddLine("Someone else's")
+shiftRight(bw)
+refresher._scripts.OnUpdate(refresher, 0.6)
+eq(tip(), "Someone else's", "#116: a tooltip another frame took is left alone, a toggle included")
+check(not refresher._shown, "...and the refresh stops")
+shiftRight(bw)   -- back on
+row116.text, row116.numFulfilled = "0/5 Bloodscalp Warrior slain", 0
+Q.Rebuild()
+WoW.flushTimers()
+bw = button("Bloodscalp Warrior")
+
 -- #98: a real quest button's click hints come from ButtonSpecs' own field,
 -- and Click hints off hides them all.
 bw._scripts.OnEnter(bw)

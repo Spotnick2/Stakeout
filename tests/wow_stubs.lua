@@ -166,6 +166,7 @@ function Methods.RegisterForClicks(b, ...) b._forClicks = { ... } end
 
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip", UIParent)
 function Methods.SetOwner(tip, owner) tip._owner, tip._lines = owner, {} end
+function Methods.IsOwned(tip, frame) return tip._owner == frame end
 function Methods.AddLine(tip, text) tip._lines = tip._lines or {} tip._lines[#tip._lines + 1] = text end
 -- Stakeout prints through DEFAULT_CHAT_FRAME: each line goes to the kit's
 -- print, so WoW.chat has it and done() checks it for a stray "|".

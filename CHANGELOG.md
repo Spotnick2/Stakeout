@@ -15,6 +15,11 @@
   saw for the session; reset and clear drop them.
 - A watched NPC's nameplate that the game hands to another NPC of the same name keeps its button when the first
   one's death arrives late (#114).
+- A button's open tooltip now updates when its alert is turned on or off, or its quest progress changes, without
+  moving the pointer, and stops updating once another tooltip takes its place (#116). With the tooltip's distance
+  turned off, hovering no longer runs range checks for it.
+- The distance no longer reads "over N yd" when a range check that answered before can't be read any more; it
+  says nothing instead, unless other checks still answer (#120).
 - Quest targets (experimental):
   - A quest mob first seen as "Unknown" gets its real name on its button and in its targeting macros as soon as
     the game names it, or when combat ends (#111).
