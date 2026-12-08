@@ -28,7 +28,7 @@ eq(#StakeoutDB.npcList, 3, "both macros are read back")
 eq(StakeoutDB.npcList[1], "Mother Fang", "in order")
 eq(StakeoutDB.npcList[3], "Gruff Swiftbite", "including the second macro")
 check(WoW.chatText():find("Restored 3 NPCs from your Stakeout List macro", 1, true), "the player is told")
-check(not WoW.chatText():find("doesn't reload saved settings", 1, true),
+check(not WoW.chatText():find("No saved settings for this character", 1, true),
     "no settings-bug notice when the macro brought the list back")
 
 WoW.fire("UPDATE_MACROS")

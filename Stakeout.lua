@@ -70,7 +70,8 @@ local defaults = {
 
 -- Whether this session's settings came back from disk. svLoadCheck is written
 -- every session and never defaulted, so it is only present at load when the
--- client really read the file - the automatic "is Blizzard's fix in" check.
+-- client really read the file. Its absence can't say why (a new character, or
+-- a file that didn't load: #118).
 local settingsLoaded = false
 
 -- config-owner: begin
@@ -2773,15 +2774,17 @@ end
 
 -- Said once, and only once the macros are known: before that, a macro that
 -- is about to load would be reported missing, and `/stakeout macro on` typed
--- in answer would race it.
+-- in answer would race it. No saved settings is a character's first login as
+-- much as a file that didn't load, and nothing here tells the two apart
+-- (#118): the notice says what is so, blames nothing, and offers the backup.
 local settingsNoticeShown = false
 local function ShowSettingsNotice()
     if settingsNoticeShown then return end
     settingsNoticeShown = true
     if settingsLoaded or macroMode then return end
-    Print("|cffffcc00This beta client doesn't reload saved settings (a Blizzard bug), so the watch " ..
-        "list starts empty.|r Type |cff00ff00/stakeout macro on|r to keep it in a character macro " ..
-        "that brings it back at every login.")
+    Print("|cffffcc00No saved settings for this character, so the watch list starts empty.|r Type " ..
+        "|cff00ff00/stakeout macro on|r to also keep it in a character macro, which brings it back " ..
+        "at every login.")
 end
 
 -- The macros are loaded (or, for a player with none, 15 s have passed): adopt

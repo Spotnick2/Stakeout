@@ -163,8 +163,9 @@ decision on #85: no cleanup code). Never reuse the name `lastBuild` for somethin
   does, unless the target or mouseover shows one (Codex on #127). Once a detection ends, its GUIDs stay only for its quiet (`quietGuids`): a
   late death of one re-arms at once, an older spawn's can't cut a newer detection's quiet (#113).
 - **SavedVariables load back since 70009** (PORTING-TBC-TO-FOREVER.md; on earlier builds they were written but
-  never read, per-character included). `svLoadCheck` still checks it at every login, and the settings notice says
-  so if a load ever fails; the macro backup keeps the list. Test persistence only with a **full client exit**,
+  never read, per-character included). `svLoadCheck` still checks it at every login. Its absence is a
+  character's first login as much as a failed load, so the settings notice says only that no settings were found
+  and offers the macro backup, never a client bug (#118); the macro backup keeps the list. Test persistence only with a **full client exit**,
   never `/reload`, and never by reading the SV file.
 - **`PlaySoundFile` refuses built-in game-file paths.** Use SoundKit IDs or FileDataIDs; paths into other
   addons' folders (DBM-Core) still work.
@@ -226,8 +227,8 @@ decision on #85: no cleanup code). Never reuse the name `lastBuild` for somethin
 
 Every write to `StakeoutDB` goes through the settings write path in `Stakeout.lua` (one function,
 so a migration lands in one place). SavedVariables load back since 70009. `svLoadCheck` is written every
-session and never defaulted; it is how the addon notices a session whose settings didn't load (the settings
-notice). Don't add it to the defaults.
+session and never defaulted; it is how the addon notices a session that started with no saved settings (the
+settings notice, which can't tell a first login from a failed load, #118). Don't add it to the defaults.
 
 The watch list can also be backed up in character macros ("Stakeout List", "Stakeout List 2"/"3"), which
 survive a restart whatever happens to SavedVariables (#2, #5; before 70009 they were the only thing that did).

@@ -18,7 +18,7 @@ eq(StakeoutDB.svLoadCheck, 4, "and it is counted on")
 eq(StakeoutDB.npcList[1], "Mother Fang", "the saved list is kept")
 eq(StakeoutDB.markerIndex, 8, "a saved setting is not overwritten by its default")
 eq(StakeoutDB.soundChoice, "Raid Warning", "a missing setting gets its default")
-check(not WoW.chatText():find("doesn't reload saved settings", 1, true), "no settings notice once they load")
+check(not WoW.chatText():find("No saved settings for this character", 1, true), "no settings notice once they load")
 
 ------------------------------------------------------------
 -- #85: no build note and no build saved, on any build, in a dev copy too.
