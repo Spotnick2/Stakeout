@@ -52,9 +52,14 @@ and the combat log. See below. Don't reintroduce them.
   its notice kept in the file). In combat a friendly unit gets only spell checks. A check that answered for a
   GUID reads its later plain nil as "out of range"; a thrown call or a secret answer tells nothing (#120).
 - `Stakeout.lua`: the addon's core, in labelled sections (defaults and settings, target frame,
-  detection, config GUI, events, slash commands). **Its main chunk is at Lua 5.1's 200-local limit**
-  (hit in #99): a new top-level `local` fails to load ("main function has more than 200 local variables").
-  Add new things as fields of an existing table (`ns.looks`, `ns.core`), or in another file.
+  detection, config GUI, events, slash commands). **Its main chunk is close to Lua 5.1's 200-local limit.**
+  #99 hit it: one more top-level `local` and the file failed to load ("main function has more than 200 local
+  variables"). Since then, moving code to `Customize.lua` and `ns.looks` freed some room: 11 more at v2.8.1, 7
+  after #123 made #116's two tooltip helpers private again. Measure it, don't assume it: `"C:\Program Files (x86)\Lua\5.1\lua.exe"
+  Tools/local-headroom.lua` compiles the file in memory (never runs it) with N extra top-level locals and prints
+  the largest N that still compiles. Keep an ordinary helper a private `local` while there is room. A feature
+  that would bring the room near 0 moves one cohesive section to its own file instead (as #98 did with
+  `Customize.lua`), loaded in the TOC after what it needs, with the tests that cover it still passing.
   - **`ns.looks` (`L`, #98)** holds how a button looks: the layout constants, `BuildRegions`, `DressButton`,
     `PlaceButtons(list, layout, geometry, flags, container, buttons)`, `RowGeometry`, `LookButton`, `NoFace`,
     `FillTooltip`, the distance driver. The target frame's secure buttons and Customize.lua's plain preview

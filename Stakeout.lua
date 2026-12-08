@@ -374,8 +374,9 @@ end
 
 -- How a button looks (#98): the layout constants and the drawing shared by
 -- the target frame's secure buttons and Customize.lua's preview, which draws
--- plain buttons through the same functions. One table, because this file's
--- main chunk is at Lua 5.1's 200-local limit.
+-- plain buttons through the same functions. One table: this file's main
+-- chunk was at Lua 5.1's 200-local limit then (#99). There is some room
+-- again; Tools/local-headroom.lua measures it (AGENTS.md, #123).
 local L = {}
 ns.looks = L
 
@@ -589,7 +590,7 @@ tooltipRefresh:Hide()
 -- when the tooltip shows one, so no range checks otherwise), the progress
 -- and click lines, and the alert state (#94, read now: it changes in combat
 -- too). The key changes whenever the tooltip would (#116).
-function L.TipState(btn)
+local function TipState(btn)
     local distance = StakeoutDB.tipDistance ~= false and DistanceText(btn) or nil
     local quests = ns.quests
     local alertOn = btn.questButton and quests and type(quests.AlertOn) == "function"
@@ -605,7 +606,7 @@ end
 local function BtnOnEnter(self)
     if self:IsForbidden() or not self.npcName then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    local s, key = L.TipState(self)
+    local s, key = TipState(self)
     L.FillTooltip(GameTooltip, s)
     GameTooltip:Show()
     tooltipRefresh.button, tooltipRefresh.key, tooltipRefresh.elapsed = self, key, 0
@@ -628,14 +629,14 @@ tooltipRefresh:SetScript("OnUpdate", function(f, elapsed)
     if not (btn and btn:IsShown() and GameTooltip:IsOwned(btn)) then
         f.button = nil
         f:Hide()
-    elseif select(2, L.TipState(btn)) ~= f.key then
+    elseif select(2, TipState(btn)) ~= f.key then
         BtnOnEnter(btn)
     end
 end)
 
 -- The hovered button's tooltip, rebuilt now when its state may have changed
 -- (an alert toggled): not at the next half-second.
-function L.RefreshOpenTooltip(btn)
+local function RefreshOpenTooltip(btn)
     if tooltipRefresh.button == btn and btn:IsShown() and GameTooltip:IsOwned(btn) then BtnOnEnter(btn) end
 end
 
@@ -688,7 +689,7 @@ local function BtnPostClick(self, button, down)
         Print("%s isn't a quest target any more.", name)
     end
     RefreshAlertMarks()
-    L.RefreshOpenTooltip(self)
+    RefreshOpenTooltip(self)
 end
 
 -- The watch list shows a button for every detected name.
