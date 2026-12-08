@@ -6,11 +6,17 @@ Rare hunting, patrol watching, event NPCs, a quest mob that keeps hiding: add it
 
 > **WoW: Forever (1.60.1).** Playing TBC Classic Anniversary? Stakeout 1.0.2 is still in the Files tab.
 
-## New in 2.8.1
+## New in 2.8.2
 
-*   **Names match whatever their capitals.** `/stakeout add diseased wolf` finds a Diseased Wolf, and its button targets it by the game's own spelling. Adding a name you already have in other capitals says it's listed, and `/stakeout remove` takes any capitals too.
+A round of fixes:
 
-2.8.0 brought an alert for a quest mob's respawn (Shift+right-click its button), **Customize buttons…** with a live preview of the buttons, the distance on the button, and nine more alert sounds.
+*   **Your list stays as you left it at login.** A name you remove, or a list you clear, in the first moments after logging in no longer comes back when your macros finish loading, and `/stakeout macro off` typed then sticks.
+*   **No double alerts, no lost buttons.** Walking back to a watched NPC no longer alerts twice because an earlier one of the same name died late, and a button stays when the game hands its nameplate to another NPC of that name.
+*   **Tooltips keep up.** A button's tooltip shows its alert turning on or off and its quest progress as they change, without moving the mouse.
+*   **Quest buttons (experimental):** a mob first shown as "Unknown" gets its real name, a look-alike with the same name no longer gets its button or alert, and at the cap of eight, a target two objectives share no longer leaves a third without a button.
+*   **A friendlier first login.** A new character no longer gets a warning about a Blizzard bug.
+
+2.8.1 made names match whatever their capitals. 2.8.0 brought an alert for a quest mob's respawn (Shift+right-click its button), **Customize buttons…** with a live preview of the buttons, the distance on the button, and nine more alert sounds.
 
 ## Never miss it
 
