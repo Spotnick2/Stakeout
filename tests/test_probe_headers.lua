@@ -49,6 +49,13 @@ WoW.questLog = { { header = true, title = "Durotar", sortKey = 1 }, { questID = 
 local ok, err = pcall(P.readBefore)
 check(not ok and tostring(err):find("collapse one", 1, true), "no collapsed header: Read asks for one: " .. tostring(err))
 
+-- A collapsed header and every quest still listed: the finding, logged, and
+-- the procedure goes on.
+WoW.questLog = { { header = true, title = "Durotar", sortKey = 1 }, { questID = 1, title = "Shown", rows = {} },
+                 { header = true, title = "The Barrens", sortKey = 2, collapsed = true } }
+local okAll, lineAll = P.readBefore()
+check(okAll and tostring(lineAll):find("still listed", 1, true), "every quest listed: Read records the finding: " .. tostring(lineAll))
+
 -- Two collapsed headers with a quest each.
 local q = log()
 WoW.questLog, WoW.questHeaderCalls = q, {}

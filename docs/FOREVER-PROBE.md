@@ -386,6 +386,25 @@ Zarlman Two-Moons (3054): player at 46.91, 61.09; nearest spawn 4.5 yd at 46.88,
   his miss doesn't change the conclusion.
 - **Rule confirmed: use QuestieDB's coordinates as stored. Never call `EraToForever` on them.** P3 is closed.
 
+#### `headers` (2026-12-08, 1.60.1.71309, Orgrimmar, level 51, run #976): collapsed quest log headers (#115)
+```
+read:        42 rows, 27 of 27 quests listed; 15 headers, 14 with isCollapsed=true (all but Azshara)
+             rows: 1 H Orgrimmar (collapsed) | 2 Q 81 | 3 Q 4300 | 4 H Azshara | 5 Q 91735 | 6 H Blackrock Depths (collapsed) | 7 Q 4324 | ...
+run:         opened 14, found 27 of 27 (hidden ones: none), headers restored (rows 42 -> 42), keyed by headerSortKey,
+             QUEST_LOG_UPDATE during the run 0, after it 1 in 3 s; refused: none
+in combat:   the same: opened 14, restored, nothing refused (ADDON_ACTION_BLOCKED / _FORBIDDEN: none)
+owner:       the quest log looked as before, the same headers collapsed, after both runs (screenshots, yes)
+```
+- **A collapsed header doesn't hide its quests on Forever.** `GetNumQuestLogEntries()` counts every row and
+  `C_QuestLog.GetInfo(i)` returns the quests under a collapsed header, `isCollapsed = true` on the header row. The
+  Retail behaviour #115 was written against (rows gone until the header is expanded) doesn't hold here.
+- `headerSortKey` is a plain number on every header (zones about 1073741828-1073758415, the class header 536871073).
+- `ExpandQuestHeader(i)` and `CollapseQuestHeader(i)` work, in combat too, and the probe's restore (from the last row
+  up, by `headerSortKey`) put the player's state back. They send no `QUEST_LOG_UPDATE` during the call, one after it.
+- **What it means for Stakeout:** `ReadLog`'s read is whole on this client, so `ReadExpanded` (#115) never runs. It
+  stays as a guard for a client that does hide them, tested against the stub's collapsing quest log.
+- Not measured (no hidden quest to ask about): `GetLogIndexForQuestID` for a quest under a collapsed header.
+
 ### 13. The look (#28)
 
 #### `look` (2026-10-21, 1.60.1.70450, Razor Hill, runs #420-423)

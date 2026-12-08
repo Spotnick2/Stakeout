@@ -81,9 +81,10 @@ and the combat log. See below. Don't reintroduce them.
   - **Matching:** a plain GUID's NPC ID decides over the name. A same-name creature with another ID is not the
     member (#112), in `Match` as in the tick's `Shows`; only an unreadable GUID falls back to the name. A member's
     new name with no tier change (a plate named after "Unknown") still refreshes its button and macros (#111).
-  - **The log:** `GetInfo` walks the shown rows only, so a quest under a collapsed header is missing from a read.
-    One the last read had is read again by ID. One it never had (the first read after turning quests on, or one
-    accepted while its header is collapsed) is found by `ReadExpanded`: every collapsed header opened for one read
+  - **The log:** on Forever (71309) a collapsed header hides nothing: `GetInfo` lists every quest, so the read is
+    whole (FOREVER-PROBE.md §12, `headers`). For a client whose rows stop at a collapsed header (Retail's), a
+    partial read is kept: a quest the last read had is read again by ID. One it never had (the first read after turning
+    quests on, or one accepted while its header is collapsed) is found by `ReadExpanded`: every collapsed header opened for one read
     and closed again, from the last row up, keyed by `headerSortKey` (as Blizzard's quest search does). Once per
     log (its quest count and IDs, so a quest swapped for another at the same count still opens them), since it
     sends `QUEST_LOG_UPDATE`. Out of combat only: one due in combat rebuilds at `PLAYER_REGEN_ENABLED` (#115,

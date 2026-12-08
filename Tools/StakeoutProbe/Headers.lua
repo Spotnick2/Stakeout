@@ -45,7 +45,7 @@ end
 local function snapshot()
     local okN, n, total = QL("GetNumQuestLogEntries")
     if not okN or type(n) ~= "number" then return nil, "GetNumQuestLogEntries: " .. tostring(n) end
-    local s = { n = n, total = total, headers = {}, quests = {}, ids = {} }
+    local s = { n = n, total = total, headers = {}, quests = {}, ids = {}, rows = {} }
     for i = 1, n do
         local ok, info = QL("GetInfo", i)
         if ok and type(info) == "table" and not secret(info.isHeader) then
@@ -53,11 +53,15 @@ local function snapshot()
                 local key = info.headerSortKey
                 if secret(key) or type(key) ~= "number" then key = nil end
                 local title = not secret(info.title) and info.title ~= "" and info.title or nil
+                local raw = info.isCollapsed
                 s.headers[#s.headers + 1] = { index = i, key = key, title = title,
-                                              collapsed = info.isCollapsed == true }
+                                              collapsed = not secret(raw) and raw == true,
+                                              raw = secret(raw) and "secret" or tostring(raw) }
+                s.rows[#s.rows + 1] = ("%d H %s%s"):format(i, tostring(title), raw == true and " (collapsed)" or "")
             elseif type(info.questID) == "number" and not secret(info.questID) and info.questID > 0 then
                 s.quests[#s.quests + 1] = info.questID
                 s.ids[info.questID] = true
+                s.rows[#s.rows + 1] = ("%d Q %d"):format(i, info.questID)
             end
         end
     end
@@ -69,7 +73,7 @@ local function headerKey(h) return h.key or h.title end
 local function describe(s)
     local parts = {}
     for _, h in ipairs(s.headers) do
-        parts[#parts + 1] = ("%s%s"):format(tostring(h.title), h.collapsed and " (collapsed)" or "")
+        parts[#parts + 1] = ("%s [isCollapsed=%s, key %s]"):format(tostring(h.title), h.raw, tostring(h.key))
     end
     return ("%d rows, %d of %s quests shown; headers: %s"):format(s.n, #s.quests, tostring(s.total),
         table.concat(parts, ", "))
@@ -93,15 +97,23 @@ end
 local function readBefore()
     local s, why = snapshot()
     if not s then error(why, 0) end
+    -- What the log says, before any refusal: a header the player collapsed
+    -- that reads as expanded is itself the finding.
+    say("HD read: " .. describe(s))
+    say("HD rows: " .. table.concat(s.rows, " | "))
     local collapsed = 0
     for _, h in ipairs(s.headers) do if h.collapsed then collapsed = collapsed + 1 end end
     if collapsed == 0 then error("no header is collapsed: collapse one with a quest under it, then Read again", 0) end
-    if type(s.total) == "number" and #s.quests >= s.total then
-        error("every quest is shown: collapse a header that has a quest under it, then Read again", 0)
-    end
     H.before = s
-    -- The hidden quests, answered by ID? (Stakeout's re-read of a known one.)
-    say("HD before: " .. describe(s))
+    -- Every counted quest listed with a header collapsed: on this client a
+    -- collapsed header doesn't hide its quests from GetInfo (if one is under
+    -- it: the rows say). That is the finding; the Run still measures the
+    -- expand and restore.
+    if type(s.total) == "number" and #s.quests >= s.total then
+        local line = "HD finding: a header is collapsed and every quest is still listed by GetInfo"
+        say(line)
+        return true, line
+    end
     return true, describe(s)
 end
 
