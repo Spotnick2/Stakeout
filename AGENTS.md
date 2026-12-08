@@ -82,13 +82,10 @@ and the combat log. See below. Don't reintroduce them.
     member (#112), in `Match` as in the tick's `Shows`; only an unreadable GUID falls back to the name. A member's
     new name with no tier change (a plate named after "Unknown") still refreshes its button and macros (#111).
   - **The log:** on Forever (71309) a collapsed header hides nothing: `GetInfo` lists every quest, so the read is
-    whole (FOREVER-PROBE.md §12, `headers`). For a client whose rows stop at a collapsed header (Retail's), a
-    partial read is kept: a quest the last read had is read again by ID. One it never had (the first read after turning
-    quests on, or one accepted while its header is collapsed) is found by `ReadExpanded`: every collapsed header opened for one read
-    and closed again, from the last row up, keyed by `headerSortKey` (as Blizzard's quest search does). Once per
-    log (its quest count and IDs, so a quest swapped for another at the same count still opens them), since it
-    sends `QUEST_LOG_UPDATE`. Out of combat only: one due in combat rebuilds at `PLAYER_REGEN_ENABLED` (#115,
-    `/fp steps so headers`).
+    whole (FOREVER-PROBE.md §12, `headers`), and the addon never opens or closes a header. A read short of the
+    log's count is still kept as partial (#45): a quest the last read had is read again by ID, and no mute is
+    pruned. Opening the headers for a read (#115) was written and dropped: it can't run on this client, and a
+    shortfall it can't fix would have opened the player's headers for nothing.
   - **The cap of eight** (`Select`): in a round, an objective a pick already serves (a target it shares) takes no
     slot of its own (#119).
 - `QuestieData.lua`: the provider (#68), from `LibQuestieDB` when it's loaded and `RequireContract(4)` holds;

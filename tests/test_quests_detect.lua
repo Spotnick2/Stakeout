@@ -317,172 +317,28 @@ Q.ToggleAlert("Bloodtalon Matriarch")
 WoW.units.nameplate4 = nil
 WoW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate4")
 
--- #115: a cold start with a collapsed header. Quest targets turned on with no
--- earlier read: the quests under it are found by opening the header for the
--- read, which closes it again after.
-local function coldStart(log)
-    Q.SetEnabled(false)                            -- forgets the last read
-    WoW.questLog, WoW.questHeaderCalls = log, {}
-    Q.SetEnabled(true)
-    WoW.flushTimers()
-end
-local function headerLog()
-    return {
-        { header = true, title = "Durotar", sortKey = 1 },
-        { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } },
-        { header = true, title = "The Barrens", sortKey = 2, collapsed = true },
-        { questID = 2, title = "Muted", rows = { row("monster", "0/6 Bristleback Hunter slain") } },
-        { questID = 3, title = "Quilboar", rows = { row("monster", "0/6 Razormane Quilboar slain") } },
-        { header = true, title = "Mulgore", sortKey = 3, collapsed = true },   -- an empty one, collapsed
-    }
-end
+-- #115: a header collapsed before the first read. On Forever it hides nothing
+-- (FOREVER-PROBE.md §12 `headers`): quest targets turned on cold find the
+-- quests under it as listed, open no header, and the read is whole.
 clean()
-StakeoutDB.questMutes = { q2 = true }
-local log115 = headerLog()
-coldStart(log115)
+Q.SetEnabled(false)                            -- forgets the last read
+local log115 = {
+    { header = true, title = "Durotar", sortKey = 1 },
+    { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } },
+    { header = true, title = "The Barrens", sortKey = 2, collapsed = true },
+    { questID = 3, title = "Quilboar", rows = { row("monster", "0/6 Razormane Quilboar slain") } },
+}
+WoW.questLog, WoW.questHeaderCalls = log115, {}
+StakeoutDB.questMutes = { q77 = true }
+Q.SetEnabled(true)
+WoW.fire("QUEST_LOG_UPDATE")
+WoW.flushTimers()
 plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
 eq(shown(), "Razormane Quilboar", "#115: a quest under a header collapsed before the first read is found")
-eq(table.concat(WoW.questHeaderCalls, ","), "expand Mulgore,expand The Barrens,collapse Mulgore,collapse The Barrens",
-    "every collapsed header opened for the read, from the last up, and closed again")
-eq(log115[3].collapsed and log115[6].collapsed and not log115[1].collapsed, true, "the player's header state is kept")
-plate("nameplate2", { name = "Bristleback Hunter", guid = guid(3112), attackable = true })
-eq(shown(), "Razormane Quilboar", "a muted quest found that way stays muted")
-eq(StakeoutDB.questMutes.q2, true, "...and its mute is kept")
--- Its QUEST_LOG_UPDATE, and later ones, don't open them again: the quests are
--- known now, read again by ID.
-WoW.fire("QUEST_LOG_UPDATE")
-WoW.flushTimers()
-eq(#WoW.questHeaderCalls, 4, "the next rebuild opens nothing")
-eq(shown(), "Razormane Quilboar", "...and keeps the quest")
--- A quest accepted under the collapsed header: the count changes, so it is
--- opened again for the read.
-table.insert(log115, 6, { questID = 4, title = "Harpies", rows = { row("monster", "0/6 Witchwing Harpy slain") } })
-WoW.fire("QUEST_ACCEPTED", 4)
-WoW.flushTimers()
-plate("nameplate3", { name = "Witchwing Harpy", guid = guid(3276), attackable = true })
-check(shown():find("Witchwing Harpy", 1, true), "a quest accepted while its header is collapsed is found")
-eq(log115[3].collapsed, true, "...and the header is closed again")
--- A quest abandoned and another accepted under the same collapsed header:
--- back to the same count, but not the same log, so it is opened again (Codex
--- on #128).
-clean()
-StakeoutDB.questMutes = {}
-local logS = headerLog()
-coldStart(logS)
-eq(#WoW.questHeaderCalls, 4, "cold start: opened once")
-table.remove(logS, 4)   -- quest 2
-WoW.fire("QUEST_REMOVED", 2)
-WoW.flushTimers()
-eq(#WoW.questHeaderCalls, 4, "one abandoned: the rest are read by ID, nothing opened")
-table.insert(logS, 5, { questID = 5, title = "Swapped", rows = { row("monster", "0/6 Kolkar Drudge slain") } })
-WoW.fire("QUEST_ACCEPTED", 5)
-WoW.flushTimers()
-plate("nameplate1", { name = "Kolkar Drudge", guid = guid(3119), attackable = true })
-check(shown():find("Kolkar Drudge", 1, true), "another accepted under it, back at the same count: found")
-eq(#WoW.questHeaderCalls, 8, "...by opening the headers again")
--- The only hidden quest swapped for another: the read before the opening is
--- the same as the first time, (2, quest 1), so it can't tell them apart; the
--- whole read between, or the accept, ends the guard (Codex on #128).
-local function soleLog()
-    return {
-        { header = true, title = "Durotar", sortKey = 1 },
-        { questID = 1, title = "Crawlers", rows = { row("monster", "0/6 Pygmy Surf Crawler slain") } },
-        { header = true, title = "The Barrens", sortKey = 2, collapsed = true },
-        { questID = 2, title = "Quilboar", rows = { row("monster", "0/6 Razormane Quilboar slain") } },
-    }
-end
-for _, together in ipairs({ false, true }) do
-    local what = together and "in one rebuild" or "a rebuild apart"
-    clean()
-    local logO = soleLog()
-    coldStart(logO)
-    eq(#WoW.questHeaderCalls, 2, "sole hidden quest (" .. what .. "): opened once")
-    table.remove(logO, 4)
-    WoW.fire("QUEST_REMOVED", 2)
-    if not together then WoW.flushTimers() end
-    logO[4] = { questID = 6, title = "Kolkar", rows = { row("monster", "0/6 Kolkar Drudge slain") } }
-    WoW.fire("QUEST_ACCEPTED", 6)
-    WoW.flushTimers()
-    plate("nameplate1", { name = "Kolkar Drudge", guid = guid(3119), attackable = true })
-    eq(shown(), "Kolkar Drudge", "...swapped for another under it, " .. what .. ": found")
-    eq(#WoW.questHeaderCalls, 4, "...by opening the header again")
-end
--- In combat nothing is opened; the fight's end alone rebuilds and does.
-clean()
-StakeoutDB.questMutes = {}
-WoW.combat = true
-local logC = headerLog()
-coldStart(logC)
-eq(#WoW.questHeaderCalls, 0, "in combat: no header is opened")
-plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
-eq(shown(), "", "...so the hidden quest's mob has no button yet")
-WoW.combat = false
-WoW.fire("PLAYER_REGEN_ENABLED")
-WoW.flushTimers()
-eq(shown(), "Razormane Quilboar", "after combat, with no quest event, a rebuild finds it")
-eq(logC[3].collapsed, true, "and leaves the header collapsed")
--- Off and on again with the same log (the same count): the read is cold
--- again, so the headers are opened again.
-clean()
-local logR = headerLog()
-coldStart(logR)
-coldStart(logR)
-eq(#WoW.questHeaderCalls, 4, "turned off and on with the same quest count: the headers are opened again")
-plate("nameplate1", { name = "Razormane Quilboar", guid = guid(3111), attackable = true })
-eq(shown(), "Razormane Quilboar", "...and the hidden quest is found")
--- A read made whole by opening the headers prunes stale mutes, as a whole
--- read does; the hidden quests' mutes stay.
-StakeoutDB.questMutes = { q2 = true, q77 = true }
-coldStart(headerLog())
-WoW.fire("QUEST_LOG_UPDATE")
-WoW.flushTimers()
-eq(StakeoutDB.questMutes.q77, nil, "a mute for a quest no longer in the log is pruned once the read is whole")
-eq(StakeoutDB.questMutes.q2, true, "a hidden quest's mute is kept")
--- A counted quest the opened headers still don't show: opened once per
--- count, not at every QUEST_LOG_UPDATE the opening sends.
-clean()
-StakeoutDB.questMutes = {}
-WoW.questLogHidden = { { questID = 88, title = "Nowhere", rows = {} } }
-coldStart(headerLog())
-eq(#WoW.questHeaderCalls, 4, "still short after opening them: one try")
-WoW.fire("QUEST_LOG_UPDATE")
-WoW.flushTimers()
-WoW.fire("QUEST_LOG_UPDATE")
-WoW.flushTimers()
-eq(#WoW.questHeaderCalls, 4, "...and none at the QUEST_LOG_UPDATEs after it")
--- A client that can't find a hidden quest by ID once its header is closed
--- (Codex on #128): the update the opening sends reads the log it started
--- from, and doesn't open them again.
-clean()
-WoW.questIndexShownOnly = true
-coldStart(headerLog())
-eq(#WoW.questHeaderCalls, 4, "nil by ID: opened once")
-for _ = 1, 3 do
-    WoW.fire("QUEST_LOG_UPDATE")
-    WoW.flushTimers()
-end
-eq(#WoW.questHeaderCalls, 4, "...and not again at each QUEST_LOG_UPDATE it causes")
-WoW.questIndexShownOnly = nil
--- Put off in combat, then made whole by a removal before the fight ends: the
--- fight's end no longer rebuilds (Codex on #128).
-clean()
-WoW.combat = true
-local logD = headerLog()
-coldStart(logD)
-eq(#WoW.questHeaderCalls, 0, "in combat: put off")
-table.remove(logD, 5)   -- quest 3
-table.remove(logD, 4)   -- quest 2
-WoW.fire("QUEST_REMOVED", 3)
-WoW.flushTimers()
-WoW.combat = false
-local reads, count = 0, C_QuestLog.GetNumQuestLogEntries
-C_QuestLog.GetNumQuestLogEntries = function(...) reads = reads + 1 return count(...) end
-WoW.fire("PLAYER_REGEN_ENABLED")
-WoW.flushTimers()
-C_QuestLog.GetNumQuestLogEntries = count
-eq(reads, 0, "the log was whole again: the fight's end reads nothing")
-eq(#WoW.questHeaderCalls, 0, "...and opens nothing")
-WoW.questLog, WoW.questHeaderCalls, WoW.questLogHidden = {}, nil, nil
+eq(#WoW.questHeaderCalls, 0, "...and no header is opened or closed")
+eq(log115[3].collapsed, true, "...so the player's header stays collapsed")
+eq(StakeoutDB.questMutes.q77, nil, "the read is whole: a mute for a quest no longer in the log is pruned")
+WoW.questLog, WoW.questHeaderCalls = {}, nil
 Q.Rebuild()
 
 -- A stale token (a missed removal, a reused plate) is dropped by the tick.

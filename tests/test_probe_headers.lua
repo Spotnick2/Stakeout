@@ -31,6 +31,9 @@ assert(loadfile("Tools/StakeoutProbe/Headers.lua"))("StakeoutProbe", ns)
 WoW.fire("ADDON_LOADED", "StakeoutProbe")
 WoW.fire("PLAYER_LOGIN")
 local P = ns._test.headers
+-- A client whose collapsed headers hide their quests: what the probe looked
+-- for (Forever hides nothing, §12 `headers`).
+WoW.questCollapseHides = true
 
 local function row(text) return { text = text, type = "monster", finished = false } end
 local function log()

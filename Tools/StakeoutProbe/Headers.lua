@@ -1,11 +1,12 @@
--- StakeoutProbe: #115, the quest log's collapsed headers on Forever. A quest
--- under a header collapsed before Stakeout's first read is in no shown row.
--- Stakeout now opens every collapsed header for one read and closes it again
--- (Quests.lua's ReadExpanded, as Blizzard's own quest search does). This
--- measures what that rests on: that ExpandQuestHeader shows the quests under
--- it at once, that collapsing the same headers from the last row up restores
--- the player's state, what QUEST_LOG_UPDATE it sends, and whether combat
--- refuses it. It touches only the quest log's headers, and puts them back.
+-- StakeoutProbe: #115, the quest log's collapsed headers on Forever: whether
+-- a quest under a collapsed header is missing from GetInfo's rows (as on
+-- Retail), and whether a read with every collapsed header opened and closed
+-- again would work (as Blizzard's own quest search does): that
+-- ExpandQuestHeader shows the quests under it at once, that collapsing the
+-- same headers from the last row up restores the player's state, what
+-- QUEST_LOG_UPDATE it sends, and whether combat refuses it. Measured on 71309
+-- (FOREVER-PROBE.md §12 `headers`): nothing is hidden, so Stakeout opens no
+-- header. It touches only the quest log's headers, and puts them back.
 --
 -- Procedure: /fp steps so headers.
 
@@ -32,7 +33,7 @@ end
 
 local H = {}   -- this run: the log before, each Run's result
 
--- A header's key as Stakeout takes it: headerSortKey, else a non-empty title.
+-- A header's key: headerSortKey, else a non-empty title.
 local function keyOf(info)
     local key = info.headerSortKey
     if not secret(key) and type(key) == "number" then return key end
@@ -214,8 +215,8 @@ Probe:Steps("headers", {
     { text = "Open your quest log (L). Collapse a header that has at least one quest under it (leave another one "
           .. "expanded if you have two). Close the log, then press Read, out of combat.",
       button = "Read", run = readBefore },
-    { text = "Press Run: the probe opens every collapsed header, reads every quest, and closes them again, as "
-          .. "Stakeout will.", button = "Run", run = function() return expandRead("out of combat") end },
+    { text = "Press Run: the probe opens every collapsed header, reads every quest, and closes them again "
+          .. "after.", button = "Run", run = function() return expandRead("out of combat") end },
     { text = "Listening for the quest log's updates (3 seconds).", wait = settle, timeout = 15 },
     { text = "Open your quest log (L): are the same headers collapsed as before, and does it look as usual?",
       ask = true, screenshot = "quest log after the run" },

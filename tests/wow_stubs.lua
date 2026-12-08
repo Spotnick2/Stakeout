@@ -348,14 +348,17 @@ local function questLogGuard()
 end
 -- WoW.questLogHidden: quests under a collapsed header. The log counts them and
 -- answers for them by ID, but they aren't among the shown rows GetInfo walks.
--- Or (#115) a header in WoW.questLog with `collapsed = true`: the quests after
--- it, up to the next header, aren't shown until ExpandQuestHeader opens it.
--- WoW.questHeaderCalls records each Expand/CollapseQuestHeader.
+-- A header in WoW.questLog with `collapsed = true` is collapsed (isCollapsed)
+-- and hides nothing, as measured on Forever (FOREVER-PROBE.md §12 `headers`).
+-- With WoW.questCollapseHides (a client that hides them, for the headers
+-- probe), the quests after it, up to the next header, aren't shown until
+-- ExpandQuestHeader opens it. WoW.questHeaderCalls records each
+-- Expand/CollapseQuestHeader.
 local function shownRows()
     local rows, hide = {}, false
     for _, q in ipairs(WoW.questLog) do
         if q.header then
-            hide = q.collapsed == true
+            hide = WoW.questCollapseHides and q.collapsed == true
             rows[#rows + 1] = q
         elseif not hide then
             rows[#rows + 1] = q
@@ -383,9 +386,6 @@ end
 function C_QuestLog.GetLogIndexForQuestID(questID)
     questLogGuard()
     local _, index = questByID(questID)
-    -- WoW.questIndexShownOnly: a client that answers nil for a quest under a
-    -- collapsed header (the dump allows nil; /fp steps so headers measures it).
-    if WoW.questIndexShownOnly and index and index > 1000 then return nil end
     return index
 end
 function C_QuestLog.GetInfo(index)

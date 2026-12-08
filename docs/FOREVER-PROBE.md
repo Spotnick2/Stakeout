@@ -198,7 +198,7 @@ What the quest buttons rely on, measured by `/fp so` (`Tools/StakeoutProbe`), Qu
 | `/fp steps so corpse` | which unit `/targetexact` picks with a corpse and live mobs of one name around, and whether `/cleartarget [dead]`, a second `/targetexact`, `/target` or a repeat click reaches a live one | by a quest mob you can kill |
 | `/fp steps so mulgore` | QuestieDB spawns vs where two NPCs stand, in a zone QuestieDB's Era-to-Forever helper re-projects (P3) | Mulgore |
 | `/fp steps so tagged` | #95: `UnitIsTapDenied` (plain or secret) on a mob someone else tagged, an untagged one and one you tagged; whether `/target nameplateN` or `/target [@nameplateN,exists,nodead]` targets that plate's mob; whether an aimed button stays right when the mob is tagged after the aim, or its plate is lost in a fight; plate token stability for 2 minutes; whether `/targetexact` picks the nearer of two live mobs | where several mobs of one quest name are about, ideally with other players (or your other account) |
-| `/fp steps so headers` | #115: whether `ExpandQuestHeader` shows the quests under a collapsed header at once, whether collapsing the same headers from the last row up (keyed by `headerSortKey`, else the title) restores the player's state, what `GetLogIndexForQuestID` answers for a hidden quest, the `QUEST_LOG_UPDATE`s it sends, and whether combat refuses it (Quests.lua's `ReadExpanded`) | anywhere, with a quest log header you can collapse |
+| `/fp steps so headers` | #115: whether `ExpandQuestHeader` shows the quests under a collapsed header at once, whether collapsing the same headers from the last row up (keyed by `headerSortKey`, else the title) restores the player's state, what `GetLogIndexForQuestID` answers for a hidden quest, the `QUEST_LOG_UPDATE`s it sends, and whether combat refuses it (measured: a collapsed header hides nothing on Forever) | anywhere, with a quest log header you can collapse |
 
 **Still open:**
 - Whether `/targetexact` reaches a live hostile with no nameplate (not needed for v1).
@@ -401,8 +401,9 @@ owner:       the quest log looked as before, the same headers collapsed, after b
 - `headerSortKey` is a plain number on every header (zones about 1073741828-1073758415, the class header 536871073).
 - `ExpandQuestHeader(i)` and `CollapseQuestHeader(i)` work, in combat too, and the probe's restore (from the last row
   up, by `headerSortKey`) put the player's state back. They send no `QUEST_LOG_UPDATE` during the call, one after it.
-- **What it means for Stakeout:** `ReadLog`'s read is whole on this client, so `ReadExpanded` (#115) never runs. It
-  stays as a guard for a client that does hide them, tested against the stub's collapsing quest log.
+- **What it means for Stakeout:** `ReadLog`'s read is whole on this client. The header-opening read written for
+  #115 was dropped from #128 before it merged, since it could never run here; the probe and its test stay. The
+  test stub's quest log matches this: a collapsed header hides nothing unless a test asks it to.
 - Not measured (no hidden quest to ask about): `GetLogIndexForQuestID` for a quest under a collapsed header.
 
 ### 13. The look (#28)

@@ -228,17 +228,6 @@ local byName   = {}   -- [provider name] = { Member, ... }: for a unit whose GUI
 local holders  = {}   -- [token] = { [Member] = true }
 local questList = {}  -- the last read of the log: { questID, title, complete, rows, refs, pos }
 local nameRows = {}   -- unfinished monster rows of quests no provider knows: the name rule
--- The last read with the headers opened (#115): the log it started from and
--- the one it ended with, each as its quest count and IDs (LogKey). The
--- QUEST_LOG_UPDATE the opening sends finds one of the two and doesn't open
--- them again: the second if the hidden quests are read again by ID, the first
--- if the client can't find them by ID once closed. A quest swapped for another
--- at the same count is neither. QUEST_ACCEPTED ends it: the opening never
--- sends one, and a quest swapped for the only hidden one gives the same
--- starting key again (Codex on #128). Turning quests off ends it too.
--- expandDeferred: one is due but combat put it off, so the fight's end rebuilds.
-local expandedFor = nil   -- { from = key, to = key }
-local expandDeferred = false
 local dirty    = false
 
 local loggedIn, logReady = false, false   -- PLAYER_LOGIN, then a QUEST_LOG_UPDATE after it
@@ -529,70 +518,15 @@ local function ReadLogUnsafe()
             list[#list + 1] = ReadQuest(info.questID, PlainString(info.title), #list + 1)
         end
     end
-    return list, type(total) == "number" and #list >= total, total
+    return list, type(total) == "number" and #list >= total
 end
 
 -- The quests in the log, or nil when it couldn't be read; then whether that
--- was all of them, and how many the log counts.
+-- was all of them.
 local function ReadLog()
-    local ok, list, whole, total = pcall(ReadLogUnsafe)
-    if ok then return list, whole, total end
+    local ok, list, whole = pcall(ReadLogUnsafe)
+    if ok then return list, whole end
     return nil
-end
-
--- A header's identity across expanding and collapsing (Blizzard's own search
--- keys them by headerSortKey, QuestMapFrame.lua's SaveHeaderStates).
-local function HeaderKey(info)
-    local key = info.headerSortKey
-    if type(key) == "number" and not C.IsSecret(key) then return key end
-    return PlainString(info.title)
-end
-
--- A read's quest count and its quest IDs, sorted: which log it was.
-local function LogKey(list, total)
-    local ids = {}
-    for _, quest in ipairs(list) do ids[#ids + 1] = quest.questID end
-    table.sort(ids)
-    return total .. ":" .. table.concat(ids, ",")
-end
-
--- The whole log, read with every collapsed header opened for the read and
--- closed again after it (#115): a quest under a header collapsed before its
--- first read is in no shown row, and the last read can't name it. As
--- Blizzard's quest search does it, from the last row up, so opening or closing
--- a header never moves a row still to visit. Only the headers it opened are
--- closed again; the player's header state is as it was. Nil when the client
--- has no ExpandQuestHeader, or nothing was collapsed.
-local function ReadExpanded()
-    local expand, collapse = rawget(_G, "ExpandQuestHeader"), rawget(_G, "CollapseQuestHeader")
-    if type(expand) ~= "function" or type(collapse) ~= "function" then return nil end
-    local okN, n = pcall(C_QuestLog.GetNumQuestLogEntries)
-    if not okN or type(n) ~= "number" then return nil end
-    local opened, any = {}, false
-    for i = n, 1, -1 do
-        local ok, info = pcall(C_QuestLog.GetInfo, i)
-        if ok and type(info) == "table" and info.isHeader and info.isCollapsed == true then
-            local key = HeaderKey(info)
-            if key ~= nil and pcall(expand, i) then
-                opened[key] = (opened[key] or 0) + 1
-                any = true
-            end
-        end
-    end
-    if not any then return nil end
-    local ok, list = pcall(ReadLogUnsafe)
-    -- Closed again whatever the read did.
-    pcall(function()
-        for i = C_QuestLog.GetNumQuestLogEntries(), 1, -1 do
-            local info = C_QuestLog.GetInfo(i)
-            local key = type(info) == "table" and info.isHeader and HeaderKey(info)
-            if key ~= nil and (opened[key] or 0) > 0 and not info.isCollapsed then
-                opened[key] = opened[key] - 1
-                collapse(i)
-            end
-        end
-    end)
-    return ok and list or nil
 end
 
 -- A quest a partial read missed (a collapsed header), read again by its ID:
@@ -669,8 +603,6 @@ local function ClearMembers()
     wipe(byName)
     wipe(nameRows)
     wipe(questList)
-    expandedFor = nil   -- turned on again: the first read may need the headers opened
-    expandDeferred = false
     -- Quest targets off: no armed alert survives, and its marks go now, in
     -- combat too (region Show/Hide).
     if #alerts > 0 then
@@ -687,9 +619,8 @@ function Rebuild()
         Flush()
         return
     end
-    local list, whole, total = ReadLog()
+    local list, whole = ReadLog()
     if not list then return end   -- unreadable: keep what there is
-    expandDeferred = false   -- set again below only if this read still needs the headers opened
     -- A partial read (a collapsed header hides quests) keeps the quests it
     -- missed, so their targets and sightings stay: each is read again by its
     -- ID, so its progress stays current and it goes once it leaves the log
@@ -700,33 +631,9 @@ function Rebuild()
         for _, old in ipairs(questList) do
             if not present[old.questID] then
                 local quest = RereadMissed(old, #list + 1)
-                if quest then
-                    list[#list + 1] = quest
-                    present[quest.questID] = true
-                end
+                if quest then list[#list + 1] = quest end
             end
         end
-        -- Still short: quests the last read never had (the first read after
-        -- turning quests on, or a quest accepted while its header was
-        -- collapsed, #115). Read with the headers opened, then closed again.
-        -- Not in combat (the fight's end rebuilds), and once per log: opening
-        -- and closing them sends QUEST_LOG_UPDATE, which rebuilds again.
-        local key = type(total) == "number" and #list < total and LogKey(list, total) or nil
-        if key and not (expandedFor and (key == expandedFor.from or key == expandedFor.to)) then
-            if InCombatLockdown() then
-                expandDeferred = true
-            else
-                for _, quest in ipairs(ReadExpanded() or {}) do
-                    if not present[quest.questID] then
-                        quest.pos = #list + 1
-                        list[#list + 1] = quest
-                        present[quest.questID] = true
-                    end
-                end
-                expandedFor = { from = key, to = LogKey(list, total) }
-            end
-        end
-        whole = type(total) == "number" and #list >= total
     end
 
     local wanted = {}   -- [key] = { npcId, dbName, refs }
@@ -1625,10 +1532,6 @@ end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:SetScript("OnEvent", function(_, event)
-    -- The fight's end matters only for a header read combat put off (#115).
-    if event == "PLAYER_REGEN_ENABLED" and not expandDeferred then return end
-    -- A new quest: it may be under a collapsed header (#115).
-    if event == "QUEST_ACCEPTED" then expandedFor = nil end
     if event == "PLAYER_LOGIN" then
         loggedIn = true
     elseif event == "QUEST_LOG_UPDATE" and loggedIn then
@@ -1640,7 +1543,7 @@ eventFrame:SetScript("OnEvent", function(_, event)
 end)
 C.RegisterEvents(eventFrame, "PLAYER_LOGIN", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED",
     "QUEST_TURNED_IN", "QUEST_WATCH_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS",
-    "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED")
+    "PLAYER_ENTERING_WORLD")
 
 ns.quests = {
     OnUnit = OnUnit, OnPlateRemoved = OnPlateRemoved, OnUnitDied = OnUnitDied, Tick = Tick,
