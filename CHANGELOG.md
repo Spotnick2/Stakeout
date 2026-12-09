@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v2.8.2 - 2026-12-08
+
+### After updating
+
+- A name already in your saved watch list that holds a line break or another control character (a paste gone
+  wrong) stays in your list and in the settings, but is no longer written to the macro backup or to Export
+  (#124), so a backup can't bring it back. To keep it backed up, remove it and add the name again as the game
+  spells it.
 
 ### Fixed
 
@@ -8,8 +15,8 @@
   macros finish loading, and a `/stakeout macro off` typed then stays off (#110). Until they load, `macro off`
   says it will delete the Stakeout List macros once they have, as `macro on` already did.
 - A watch-list name holding a line break or another control character is refused when added, with a message,
-  and the other names in the same paste are kept (#124). One already in a saved list is left out of the macro
-  backup and the export, so each backup macro stays its marker and one add line, and every other name comes back.
+  and the other names in the same paste are kept (#124). Each backup macro stays its marker and one add line, so
+  every other name comes back.
 - The late death of a watched NPC seen earlier no longer re-arms the alert of a later one of the same name, so
   walking back to the later one doesn't alert twice (#113). Stakeout also stops keeping every watched NPC it ever
   saw for the session; reset and clear drop them.
@@ -28,7 +35,8 @@
 - Quest targets (experimental):
   - A quest mob first seen as "Unknown" gets its real name on its button and in its targeting macros as soon as
     the game names it, or when combat ends (#111).
-  - A creature that only shares a quest mob's name no longer gets that mob's button or alert (#112).
+  - A creature that only shares a quest mob's name no longer gets that mob's button or alert when Stakeout can
+    read both NPC IDs (#112). When the game hides the creature's ID, the name still decides.
   - At the cap of eight buttons, a target that serves two objectives no longer leaves a third one without a
     button (#119).
 
