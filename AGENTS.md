@@ -213,6 +213,10 @@ decision on #85: no cleanup code). Never reuse the name `lastBuild` for somethin
   protected frame's regions (70959): the target outline (`UpdateTargetRing`, on `PLAYER_TARGET_CHANGED`,
   `UNIT_DIED` and the target's `UNIT_NAME_UPDATE`) and a face first seen mid-fight (`CacheFace`, which also
   hides the row's placeholder). `PutPortrait`/`TakePortrait` reparent, so they stay out of combat.
+- **Unseen watch buttons (#134, `watchUnseen`, off by default).** `DesiredButtons` adds every watched name with no
+  detection to group 1, as a hunt entry with the same macros. One button per folded name: a detection or a quest
+  button of that name takes its place. Group 1 is sorted by folded name, seen or not, so a button never moves when
+  its NPC is found (a second click would hit another name). No cap: the list is the player's, and `FitScale` fits it.
 - **Quest alerts (#94): Shift+right-click.**
   - **No secure action.** With Shift held, the secure handler looks up `shift-type2`, `*type2`, `shift-type*`,
     `*type*`, then `type`: never `type2`. So a quest button's Shift+right-click ran the LEFT macro (target and

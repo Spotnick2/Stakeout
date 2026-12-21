@@ -47,6 +47,7 @@ local defaults = {
     flashOnFind      = true,    -- flash taskbar icon on detection
     soundOnFind      = true,    -- play sound on first detection
     soundChoice      = "Raid Warning",  -- alert sound name (see GetAlertSounds)
+    watchUnseen      = false,   -- a button for every watched name, seen or not, to click for a rare (#134)
     frameScale       = 1.0,
     lockFrame        = false,
     skipDead         = false,   -- mob buttons drop a corpse (/cleartarget [dead]); off: a corpse is targeted, unmarked (#95)
@@ -706,16 +707,43 @@ local function IsWatchDisplayed(name)
     return false
 end
 
--- What the frame should show, in order: group 1 is the watch list (as it has
--- always been), then the quest targets Quests.lua asks for, friendlies (group
+-- What the frame should show, in order: group 1 is the watch list (the
+-- detected names; with watchUnseen every watched name, #134), then the quest targets Quests.lua asks for, friendlies (group
 -- 2) before enemies (group 3). A quest name the watch list already shows is
--- left to the watch list; one that isn't shown there yet gets its own button.
+-- left to the watch list; one that isn't detected yet gets its own button,
+-- and an unseen watch button gives way to it (it clicks the same and says more).
 local function DesiredButtons()
     local list = {}
-    local names = {}
-    for name in pairs(detected) do tinsert(names, name) end
-    table.sort(names)
+    local quests = ns.quests
+    local specs = quests and type(quests.ButtonSpecs) == "function" and quests.ButtonSpecs() or nil
+    if type(specs) ~= "table" then specs = {} end
+
+    -- The names, by their folded form: seen or not, a button keeps its place,
+    -- so a second click on it never lands on another NPC's.
+    local names, keys, held = {}, {}, {}
+    for name in pairs(detected) do
+        names[#names + 1], keys[name] = name, Fold(name)
+        held[keys[name]] = true
+    end
+    if StakeoutDB.watchUnseen then
+        for _, spec in ipairs(specs) do
+            if MacroSafeName(spec.name) and type(spec.macrotext) == "string" then held[Fold(spec.name)] = true end
+        end
+        for _, name in ipairs(StakeoutDB.npcList) do
+            -- A list saved by an older version can hold a name no macro line
+            -- takes (#124), or one name in two cases (#86).
+            if MacroSafeName(name) and not held[Fold(name)] then
+                names[#names + 1], keys[name] = name, Fold(name)
+                held[keys[name]] = true
+            end
+        end
+    end
+    table.sort(names, function(a, b)
+        if keys[a] ~= keys[b] then return keys[a] < keys[b] end
+        return a < b
+    end)
     for _, name in ipairs(names) do
+        local seen = detected[name]
         -- /targetexact picks a corpse of the name only when no live one is in
         -- reach (the `corpse` probe, FOREVER-PROBE.md). By default the click
         -- keeps it, so the player sees they're in the right place (#95);
@@ -723,7 +751,7 @@ local function DesiredButtons()
         -- instead. The mark's [exists,nodead] never marks a corpse either way.
         local target = fmt("/cleartarget\n/targetexact %s%s", name,
             StakeoutDB.skipDead and "\n/cleartarget [dead]" or "")
-        local entry = { group = 1, name = name, unit = detected[name].unitId, macrotext = target }
+        local entry = { group = 1, name = name, unit = seen and seen.unitId, macrotext = target, hunt = not seen }
         -- SetRaidTarget is forbidden to addon code here, so the mark is the
         -- player's click: left-click targets and marks in one press, as
         -- RestedXP's buttons do, and right-click only targets. /tm !N keeps
@@ -739,12 +767,13 @@ local function DesiredButtons()
         else
             entry.clicks = { "Left-click: target" }
         end
+        if not seen then
+            tinsert(entry.clicks, 1, "Click to look for it")
+            entry.clicks[#entry.clicks + 1] = "No target: not in reach, or not up"
+        end
         list[#list + 1] = entry
     end
 
-    local quests = ns.quests
-    local specs = quests and type(quests.ButtonSpecs) == "function" and quests.ButtonSpecs() or nil
-    if type(specs) ~= "table" then return list end
     local taken = {}
     for _, group in ipairs({ { row = "friendly", n = 2 }, { row = "enemy", n = 3 } }) do
         for _, spec in ipairs(specs) do
@@ -1929,6 +1958,7 @@ local function RestoreFromMacros(byPlayer)
     if added > 0 then
         Print("Restored %d NPC%s from your Stakeout List macro.", added, added == 1 and "" or "s")
         Rescan()
+        if StakeoutDB.watchUnseen then RefreshTargetFrame() end
     end
     if early.choice == false then
         macroModePending = false
@@ -2014,6 +2044,8 @@ local function AddNames(text)
     if #added > 0 then
         Print("|cff00ff00Added:|r %s  (total: %d)", table.concat(added, ", "), #StakeoutDB.npcList)
         Rescan()
+        -- An unseen name's button (#134): the rescan refreshes only for a sighting.
+        if StakeoutDB.watchUnseen then RefreshTargetFrame() end
         RefreshNPCList()
         SyncMacros()
     end
@@ -2127,6 +2159,15 @@ local function ShowQuestCheck()
     if configFrame and configFrame.huntCheck then
         configFrame.huntCheck:SetChecked(StakeoutDB.questHunt == true)
     end
+end
+
+-- Buttons for watched names not seen yet (#134): the checkbox and
+-- /stakeout unseen. The list or the look of the buttons changes, so it goes
+-- through the refresh, which waits for combat to end.
+local function SetWatchUnseen(on)
+    SetConfig("watchUnseen", on and true or false)
+    if configFrame and configFrame.unseenCheck then configFrame.unseenCheck:SetChecked(StakeoutDB.watchUnseen) end
+    RefreshTargetFrame()
 end
 
 function RefreshNPCList()
@@ -2499,9 +2540,11 @@ local function CreateConfigFrame()
     hint:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 2, y)
     hint:SetText("Separate multiple names with semicolons.")
 
-    -- From the bottom up: the macro checkbox and its line, then the buttons.
+    -- From the bottom up: the macro checkbox and its line, the unseen one
+    -- (#134) and its line, then the buttons.
     local macroY = -(height - 16 - 40)
-    local buttonsY = macroY + 36
+    local unseenY = macroY + 44
+    local buttonsY = unseenY + 36
 
     -- The list fills the space between the hint and the buttons.
     y = y - 18
@@ -2561,6 +2604,12 @@ local function CreateConfigFrame()
         }
         StaticPopup_Show("STAKEOUT_CLEAR_CONFIRM")
     end)
+
+    local unseenCheck = Check(f, LEFT, unseenY, "Show watched NPCs before they're seen",
+        "A button for each, to click and check if it's up.")
+    unseenCheck:SetChecked(StakeoutDB.watchUnseen == true)
+    unseenCheck:SetScript("OnClick", function(self) SetWatchUnseen(self:GetChecked()) end)
+    f.unseenCheck = unseenCheck
 
     -- Not a StakeoutDB setting: the macro's existence is the setting.
     local macroCheck = Check(f, LEFT, macroY, "Save list in a character macro",
@@ -2871,6 +2920,7 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         C_Timer.NewTicker(1, Tick)
 
         Rescan()
+        if StakeoutDB.watchUnseen then RefreshTargetFrame() end
 
     elseif event == "PLAYER_LOGIN" then
         OnLogin()
@@ -2995,6 +3045,13 @@ SlashCmdList["STAKEOUT"] = function(input)
                 LAYOUT_LABELS[CurrentLayout()])
         end
 
+    elseif cmd == "unseen" then
+        local arg = rest:lower()
+        if arg == "on" or arg == "off" then SetWatchUnseen(arg == "on") end
+        Print("Buttons for watched NPCs not seen yet: %s.%s", StakeoutDB.watchUnseen and "on" or "off",
+            pendingRefresh and " The buttons change when combat ends." or
+            " Use |cff00ff00/stakeout unseen on|r or |cff00ff00off|r.")
+
     elseif cmd == "quests" then
         -- Quests.lua owns the feature; the core only passes the command on.
         local quests = ns.quests
@@ -3030,6 +3087,7 @@ SlashCmdList["STAKEOUT"] = function(input)
         Print("  /stakeout macro on / off      — Keep the list in a character macro")
         Print("  /stakeout look forever/glass  — The windows' look (after a /reload)")
         Print("  /stakeout layout icons/list/list2 — The target frame: icons, or rows with whole names")
+        Print("  /stakeout unseen on / off     — A button for each watched NPC, seen or not")
         Print("  /stakeout quests on / off     — Quest target buttons (experimental)")
         Print("  /stakeout quests hunt on / off — ...and quest mobs before they're seen")
         Print("  /stakeout clear               — Remove all NPCs")
