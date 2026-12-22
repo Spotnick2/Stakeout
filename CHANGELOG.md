@@ -6,7 +6,8 @@
 
 - **Show watched NPCs before they're seen** (off by default; under the watch list in the settings, or
   `/stakeout unseen on`): every NPC on your watch list gets a button, so you can click one to check whether a rare
-  is up (#134). An NPC not seen yet is marked as such, and its button stays after it dies or leaves. A click that
+  is up (#134). An NPC not seen yet is marked as such (its picture is greyed out in the Icons layout), and its button
+  stays after it dies or leaves. An NPC you watch that is also a quest target keeps only its watch button. A click that
   targets nothing means the NPC isn't in targeting reach, or isn't up.
 
 ## v2.8.2 - 2026-12-08

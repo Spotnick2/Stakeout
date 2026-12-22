@@ -65,15 +65,45 @@ StakeoutDB.npcList = { "Mother Fang", "mother fang", "Bad\nName" }
 T.RefreshTargetFrame()
 eq(shown(), "Mother Fang", "a repeat and a name no macro takes get no button")
 
--- A quest's button for the name wins.
+-- A quest target that is watched keeps its watch slot, seen or not (Codex on
+-- #135): the button never moves from under the cursor at the sighting.
+StakeoutDB.npcList = { "Mother Fang", "Zul'Lor" }
 local realQuests = ns.quests
 ns.quests = { ButtonSpecs = function()
     return { { name = "Mother Fang", row = "enemy", macrotext = "/targetexact Mother Fang", progress = "0/1" } }
 end }
 T.RefreshTargetFrame()
-eq(shown(), "Mother Fang", "one button with a quest's")
-eq(buttonOf("Mother Fang").questButton, true, "...the quest's")
+eq(shown(), "Mother Fang, Zul'Lor", "one button with a quest's")
+local fang = buttonOf("Mother Fang")
+eq(fang.questButton, false, "...the watch list's")
+check(ns.core.IsWatchDisplayed("mother fang"), "...and the quests are told, in any case")
+local at = fang._points[#fang._points][5]
+WoW.SetUnit("target", { name = "Mother Fang", guid = "Creature-0-1-0-1-471-01" })
+WoW.fire("PLAYER_TARGET_CHANGED")
+check(buttonOf("Mother Fang") == fang and fang._points[#fang._points][5] == at, "seen: the same button, the same place")
 ns.quests = realQuests
+
+-- Icons: a cached face is greyed while unseen, plain while seen; in combat too.
+slash("layout icons")
+check(fang.portrait and not fang.portrait._desaturated, "seen: a plain face")
+WoW.units = {}
+WoW.fire("UNIT_DIED", "Creature-0-1-0-1-471-01")
+check(fang.portrait and fang.portrait._desaturated, "dead: the same face, greyed")
+check(buttonOf("Zul'Lor").icon._desaturated, "never seen: the icon greyed")
+WoW.combat = true
+WoW.SetUnit("target", { name = "Mother Fang", guid = "Creature-0-1-0-1-471-02" })
+WoW.fire("PLAYER_TARGET_CHANGED")
+check(not fang.portrait._desaturated and not fang.hunt, "seen in combat: plain at once")
+WoW.units = {}
+WoW.fire("UNIT_DIED", "Creature-0-1-0-1-471-02")
+check(fang.portrait._desaturated and fang.hunt, "dead in combat: greyed at once")
+WoW.combat = false
+T.OnCombatEnd()
+slash("layout list")
+check(not fang.portrait._desaturated, "a row's face is never greyed")
+eq(fang.progress:GetText(), "not seen", "...its text says it")
+StakeoutDB.npcList = { "Mother Fang" }
+T.RefreshTargetFrame()
 
 -- In combat nothing changes until it ends.
 WoW.combat = true

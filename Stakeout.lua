@@ -697,7 +697,7 @@ end
 -- In any case (#86): a quest's name for an NPC can differ in capitals from the
 -- one the game shows, which the watch list's button is keyed by (Codex). Both
 -- callers pass a MacroSafeName, so never a secret.
-local function IsWatchDisplayed(name)
+function L.IsDetected(name)
     if detected[name] ~= nil then return true end
     if type(name) ~= "string" then return false end
     local key = Fold(name)
@@ -706,18 +706,21 @@ local function IsWatchDisplayed(name)
     end
     return false
 end
+-- With watchUnseen (#134) every watched name has its button, seen or not. A
+-- quest's button for it stays away the whole time: one that gave way only at
+-- the sighting would move the button under the cursor (Codex on #135).
+local function IsWatchDisplayed(name)
+    if L.IsDetected(name) then return true end
+    return StakeoutDB.watchUnseen == true and type(name) == "string" and IsInNPCList(name)
+end
 
 -- What the frame should show, in order: group 1 is the watch list (the
--- detected names; with watchUnseen every watched name, #134), then the quest targets Quests.lua asks for, friendlies (group
--- 2) before enemies (group 3). A quest name the watch list already shows is
--- left to the watch list; one that isn't detected yet gets its own button,
--- and an unseen watch button gives way to it (it clicks the same and says more).
+-- detected names; with watchUnseen every watched name, #134), then the quest
+-- targets Quests.lua asks for, friendlies (group 2) before enemies (group 3).
+-- A quest name the watch list already shows is
+-- left to the watch list; one that isn't shown there yet gets its own button.
 local function DesiredButtons()
     local list = {}
-    local quests = ns.quests
-    local specs = quests and type(quests.ButtonSpecs) == "function" and quests.ButtonSpecs() or nil
-    if type(specs) ~= "table" then specs = {} end
-
     -- The names, by their folded form: seen or not, a button keeps its place,
     -- so a second click on it never lands on another NPC's.
     local names, keys, held = {}, {}, {}
@@ -726,9 +729,6 @@ local function DesiredButtons()
         held[keys[name]] = true
     end
     if StakeoutDB.watchUnseen then
-        for _, spec in ipairs(specs) do
-            if MacroSafeName(spec.name) and type(spec.macrotext) == "string" then held[Fold(spec.name)] = true end
-        end
         for _, name in ipairs(StakeoutDB.npcList) do
             -- A list saved by an older version can hold a name no macro line
             -- takes (#124), or one name in two cases (#86).
@@ -774,6 +774,9 @@ local function DesiredButtons()
         list[#list + 1] = entry
     end
 
+    local quests = ns.quests
+    local specs = quests and type(quests.ButtonSpecs) == "function" and quests.ButtonSpecs() or nil
+    if type(specs) ~= "table" then return list end
     local taken = {}
     for _, group in ipairs({ { row = "friendly", n = 2 }, { row = "enemy", n = 3 } }) do
         for _, spec in ipairs(specs) do
@@ -1233,6 +1236,24 @@ local function PutPortrait(btn, tex)
     btn.icon:Hide()
     btn.placeholder:Hide()
     btn.portrait, tex.shownOn = tex, btn
+    L.Dim(tex, btn.dimFace)
+end
+
+-- An unseen watch button's picture in Icons (#134, Codex on #135), where no
+-- name or "not seen" shows: grey and dark. Rows keep theirs: their text says
+-- it. Texture and text changes only, so L.MarkUnseen runs in combat too.
+function L.Dim(tex, on)
+    on = on == true
+    if (tex.dimmed or false) == on then return end
+    tex.dimmed = on
+    local v = on and 0.5 or 1
+    tex:SetDesaturated(on)
+    tex:SetVertexColor(v, v, v)
+end
+function L.MarkUnseen(btn, unseen, rows)
+    btn.dimFace = unseen and not rows
+    L.Dim(btn.icon, btn.dimFace)
+    if btn.portrait then L.Dim(btn.portrait, btn.dimFace) end
 end
 
 -- A button's texts and what its tooltip says, from its entry: the live
@@ -1243,13 +1264,16 @@ function L.LookButton(btn, e, questNames)
     btn.tooltipLines = e.tooltip
     btn.clickLines = e.clicks
     btn.friendly = e.friendly
-    btn.hunt = e.hunt == true
     btn.label:SetText(e.group > 1 and ShortLabel(e.name, questNames) or "")
     -- A count or a word wins over "not seen": a hunt row that has "3/10"
     -- says so, its grey name and shadowed face say it's not seen.
     btn.nameText:SetText(e.name)
-    if e.hunt then btn.nameText:SetTextColor(0.65, 0.65, 0.65) else btn.nameText:SetTextColor(1, 1, 1) end
-    btn.progress:SetText(e.progress or (e.hunt and "not seen") or "")
+    L.LookSeen(btn, e, e.hunt == true)
+end
+function L.LookSeen(btn, e, hunt)
+    btn.hunt = hunt
+    if hunt then btn.nameText:SetTextColor(0.65, 0.65, 0.65) else btn.nameText:SetTextColor(1, 1, 1) end
+    btn.progress:SetText(e.progress or (hunt and "not seen") or "")
 end
 
 -- The picture with no face: the icon; in a list, the shadowed face, unless
@@ -1287,6 +1311,7 @@ local function UpdateButtonLooks(list, layout)
     for i, e in ipairs(list) do
         local btn = targetButtons[i]
         L.LookButton(btn, e, questNames)
+        L.MarkUnseen(btn, e.group == 1 and btn.hunt, rows)
         -- The face is cached whether the portraits show or not (#98): turned
         -- back on, the buttons have them.
         local seen = e.unit and ReadNPC(e.unit) == e.name
@@ -1430,6 +1455,18 @@ local function RefreshTargetFrame()
     if not targetFrame then return end
     if InCombatLockdown() then
         pendingRefresh = true
+        -- Seen or not shows at once on the watch buttons already there (#134):
+        -- textures and texts, never the secure part.
+        if StakeoutDB.watchUnseen then
+            local rows = appliedLayout ~= nil and appliedLayout ~= "icons"
+            for i, e in ipairs(appliedList or {}) do
+                if e.group == 1 then
+                    local unseen = not L.IsDetected(e.name)
+                    L.LookSeen(targetButtons[i], e, unseen)
+                    L.MarkUnseen(targetButtons[i], unseen, rows)
+                end
+            end
+        end
         return
     end
     pendingRefresh = false
