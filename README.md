@@ -81,6 +81,8 @@ NPC names must be whole, spaces included (`/stakeout add Captain Flat Tusk`). Ca
 - **Show watched NPCs before they're seen** (off by default, under the watch list; the same switch as
   `/stakeout unseen on`): a button for every watched NPC. Click one to check whether a rare is up. If nothing gets
   targeted, the NPC isn't in targeting reach, or isn't up: try again closer to where it spawns.
+  With only its corpse in reach, a click targets that, with no alert and no mark; Skip dead mobs clears it instead.
+  A watched NPC that is also a quest target keeps only its watch button, without the quest progress.
 - **Target frame:** lock the position (Alt+drag still moves it), Skip dead mobs (on: a corpse the
   click lands on is cleared; off, the default: it stays your target), and **Customize buttons…**.
 - **Customize buttons…** opens a panel beside the settings, with a preview of the buttons (sample ones, your own
