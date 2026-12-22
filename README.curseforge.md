@@ -8,9 +8,10 @@ Rare hunting, patrol watching, event NPCs, a quest mob that keeps hiding: add it
 
 ## New in 2.9.0
 
-**Is that rare up? Click and see.** Turn on **Show watched NPCs before they're seen** (under the watch list, or `/stakeout unseen on`) and every NPC on your list gets a button right away, not only once it's found. Click one: if the NPC is up and within targeting reach, you target it, and Stakeout alerts you as usual. If nothing gets targeted, it isn't up or you're too far, so try again closer to where it spawns.
+**Is that rare up? Click and see.** Turn on **Show watched NPCs before they're seen** (under the watch list, or `/stakeout unseen on`) and every NPC on your list gets a button right away, not only once it's found. Click one to try targeting that NPC by name: if it's up and within targeting reach, you target it, and Stakeout alerts you as usual. If nothing gets targeted, it isn't up or you're too far, so try again closer to where it spawns.
 
 *   NPCs not seen yet are easy to spot: "not seen" in the lists, a greyed picture with icons.
+*   After a kill, a click can target the corpse, with no alert and no mark: it's dead, not back up. Tick **Skip dead mobs** to clear a corpse instead.
 *   The button stays after the NPC dies or leaves, ready for the next try.
 *   It's off by default; without it, buttons appear only for NPCs found, as before.
 
