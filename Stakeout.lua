@@ -1380,6 +1380,7 @@ local function RenderTargetFrame()
         L.applied, L.appliedKey = flags, key
         FitScale()
     end
+    L.appliedUnseen = StakeoutDB.watchUnseen == true
     UpdateButtonLooks(list, layout)
     -- After the looks: a reused button has its new NPC's name by now, so it
     -- never shows the old one's distance (Codex on #98's code).
@@ -1456,8 +1457,10 @@ local function RefreshTargetFrame()
     if InCombatLockdown() then
         pendingRefresh = true
         -- Seen or not shows at once on the watch buttons already there (#134):
-        -- textures and texts, never the secure part.
-        if StakeoutDB.watchUnseen then
+        -- textures and texts, never the secure part. By the setting applied to
+        -- them, not the saved one: turned off in combat, they stay until it
+        -- ends (Codex on #135).
+        if L.appliedUnseen then
             local rows = appliedLayout ~= nil and appliedLayout ~= "icons"
             for i, e in ipairs(appliedList or {}) do
                 if e.group == 1 then

@@ -97,8 +97,31 @@ check(not fang.portrait._desaturated and not fang.hunt, "seen in combat: plain a
 WoW.units = {}
 WoW.fire("UNIT_DIED", "Creature-0-1-0-1-471-02")
 check(fang.portrait._desaturated and fang.hunt, "dead in combat: greyed at once")
+-- Turned off mid-fight: the buttons stay until it ends, and keep following.
+slash("unseen off")
+WoW.SetUnit("target", { name = "Mother Fang", guid = "Creature-0-1-0-1-471-03" })
+WoW.fire("PLAYER_TARGET_CHANGED")
+check(fang._shown and not fang.portrait._desaturated and not fang.hunt, "off pending: a sighting still shows")
+WoW.units = {}
+WoW.fire("UNIT_DIED", "Creature-0-1-0-1-471-03")
+check(fang.portrait._desaturated and fang.hunt, "...and so does a death")
 WoW.combat = false
 T.OnCombatEnd()
+eq(shown(), "", "...and they go when combat ends")
+-- Turned on mid-fight: the buttons there keep the old look until it ends.
+WoW.SetUnit("target", { name = "Mother Fang", guid = "Creature-0-1-0-1-471-04" })
+WoW.fire("PLAYER_TARGET_CHANGED")
+fang = buttonOf("Mother Fang")
+WoW.combat = true
+slash("unseen on")
+WoW.units = {}
+WoW.fire("UNIT_DIED", "Creature-0-1-0-1-471-04")
+check(fang._shown and not fang.hunt, "on pending: a death marks nothing yet")
+WoW.combat = false
+T.OnCombatEnd()
+eq(shown(), "Mother Fang, Zul'Lor", "...and every button is there when combat ends")
+fang = buttonOf("Mother Fang")
+check(fang.portrait and fang.portrait._desaturated, "...the unseen face greyed")
 slash("layout list")
 check(not fang.portrait._desaturated, "a row's face is never greyed")
 eq(fang.progress:GetText(), "not seen", "...its text says it")
