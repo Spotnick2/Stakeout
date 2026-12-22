@@ -6,17 +6,15 @@ Rare hunting, patrol watching, event NPCs, a quest mob that keeps hiding: add it
 
 > **WoW: Forever (1.60.1).** Playing TBC Classic Anniversary? Stakeout 1.0.2 is still in the Files tab.
 
-## New in 2.8.2
+## New in 2.9.0
 
-A round of fixes:
+**Is that rare up? Click and see.** Turn on **Show watched NPCs before they're seen** (under the watch list, or `/stakeout unseen on`) and every NPC on your list gets a button right away, not only once it's found. Click one: if the NPC is up and within targeting reach, you target it, and Stakeout alerts you as usual. If nothing gets targeted, it isn't up or you're too far, so try again closer to where it spawns.
 
-*   **Your list stays as you left it at login.** A name you remove, or a list you clear, in the first moments after logging in no longer comes back when your macros finish loading, and `/stakeout macro off` typed then sticks.
-*   **No double alerts, no lost buttons.** Walking back to a watched NPC no longer alerts twice because an earlier one of the same name died late, and a button stays when the game hands its nameplate to another NPC of that name.
-*   **Tooltips keep up.** A button's tooltip shows its alert turning on or off and its quest progress as they change, without moving the mouse.
-*   **Quest buttons (experimental):** a mob first shown as "Unknown" gets its real name, a look-alike with the same name no longer gets its button or alert when Stakeout can tell their IDs apart, and at the cap of eight, a target two objectives share no longer leaves a third without a button.
-*   **A friendlier first login.** A new character no longer gets a warning about a Blizzard bug.
+*   NPCs not seen yet are easy to spot: "not seen" in the lists, a greyed picture with icons.
+*   The button stays after the NPC dies or leaves, ready for the next try.
+*   It's off by default; without it, buttons appear only for NPCs found, as before.
 
-2.8.1 made names match whatever their capitals. 2.8.0 brought an alert for a quest mob's respawn (Shift+right-click its button), **Customize buttons…** with a live preview of the buttons, the distance on the button, and nine more alert sounds.
+2.8.2 was a round of fixes: names removed at login stay removed, no double alerts, and tooltips that keep up. 2.8.1 made names match whatever their capitals. 2.8.0 brought an alert for a quest mob's respawn (Shift+right-click its button), **Customize buttons…** with a live preview of the buttons, the distance on the button, and nine more alert sounds.
 
 ## Never miss it
 
@@ -24,7 +22,7 @@ Type `/stakeout add Mother Fang`, or add names in the settings, and play. Stakeo
 
 ## One click to target it
 
-A button appears for each NPC found. **Left-click** targets it and puts your raid marker on it, so your group sees it too; **right-click** only targets it. The button stays while the NPC is in sight and goes when it dies or you lose sight of it.
+A button appears for each NPC found. **Left-click** targets it and puts your raid marker on it, so your group sees it too; **right-click** only targets it. The button stays while the NPC is in sight and goes when it dies or you lose sight of it. Prefer a button for every NPC on your list, found or not? There's an option for that.
 
 Pick how the buttons look: icons, or rows with portraits, whole names and quest progress, in one or two columns. **Customize buttons…** shows a live preview while you choose what they display, down to the distance to each NPC.
 
