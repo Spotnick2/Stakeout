@@ -12,6 +12,7 @@ specific NPC shows up. The target button was inspired by RestedXP's targeting sy
 ## Features
 
 - Watch a list of NPCs by name (capitals don't matter)
+- Optionally, a button for every watched NPC before it's seen, to click and check whether a rare is up
 - Detects them on **nameplates**, as your **target**, or under your **mouse**
 - A small frame with one button per NPC found: **left-click** targets it and puts your raid marker on it,
   **right-click** only targets it. If the game picks a corpse of that name (only when no live one is in reach),
@@ -62,6 +63,7 @@ login, with nothing to click. It uses one character macro slot, or up to three f
 /stakeout export                 Copy the list as /stakeout add lines
 /stakeout macro on / off         Keep the list in a character macro (restored at login)
 /stakeout layout icons / list / list2   The target frame: icons, or rows with whole names (list2: two columns)
+/stakeout unseen on / off        Show a button for every watched NPC, seen or not
 /stakeout quests on / off        Show experimental quest target buttons
 /stakeout quests hunt on / off   Show quest mobs before you see them (with Questie)
 /stakeout clear                  Remove every NPC
@@ -76,6 +78,9 @@ NPC names must be whole, spaces included (`/stakeout add Captain Flat Tusk`). Ca
 - **Alerts:** taskbar flash, sound on/off, and which sound (it previews when you pick it).
 - **Raid marking:** left-click a button to target the NPC and put your marker on it (clicking again keeps the
   mark); right-click only targets. Turn the mark off, or pick the marker.
+- **Show watched NPCs before they're seen** (off by default, under the watch list; the same switch as
+  `/stakeout unseen on`): a button for every watched NPC. Click one to check whether a rare is up. If nothing gets
+  targeted, the NPC isn't in targeting reach, or isn't up: try again closer to where it spawns.
 - **Target frame:** lock the position (Alt+drag still moves it), Skip dead mobs (on: a corpse the
   click lands on is cleared; off, the default: it stays your target), and **Customize buttons…**.
 - **Customize buttons…** opens a panel beside the settings, with a preview of the buttons (sample ones, your own
